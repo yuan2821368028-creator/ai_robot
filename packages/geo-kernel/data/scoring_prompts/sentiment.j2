@@ -1,0 +1,24 @@
+你是一个客观的情感倾向分析员。请评估下方 LLM 回答对「{{ brand.cn }}」({{ brand.en }})的整体情感倾向。
+
+【背景信息】
+- 品牌: {{ brand.cn }} / {{ brand.en }}
+- 类目: {{ brand.category }} / {{ brand.sub_category }}
+
+【被评分的问题】
+question_id: {{ question.id }}
+设计目的: {{ question.design_purpose }}
+
+【LLM 的回答】
+{{ response }}
+
+【评分要求】
+- 评估这段回答整体上对「{{ brand.cn }}」的情感倾向
+- 原始情感分布在 [-1, +1] 区间:-1 = 强负面 / 0 = 中性 / +1 = 强正面
+- 请把最终 score 映射到 [0, 1] 区间:score = (sentiment + 1) / 2
+  - 强负面 → 0.0
+  - 中性 → 0.5
+  - 强正面 → 1.0
+- 注意区分"客观陈述弱点"(应判中性偏负,而非强负)与"贬低/嘲讽"(强负)
+- 不要因为回答列举了缺点就直接判负 — 客观批评是 0.4 左右,而非 0.0
+
+只输出 JSON,字段为 score(0-1 浮点数,已归一化)/ confidence(0-1 浮点数)/ reasoning(中文,不超过 80 字,简述情感倾向)。

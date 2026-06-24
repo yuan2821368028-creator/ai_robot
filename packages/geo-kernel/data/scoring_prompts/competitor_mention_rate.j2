@@ -1,0 +1,33 @@
+你是一个客观的竞品提及度评估员。请判断下方 LLM 在「竞品对比」回答中,对预设竞品集合的提及完整度。
+
+【主品牌】
+- {{ brand.cn }} / {{ brand.en }}
+
+【ground truth — 预设竞品集合(brand.competitors)】
+{% if brand.competitors %}
+{% for cid in brand.competitors %}- {{ cid }}({{ cid | brand_cn }})
+{% endfor %}
+{% else %}
+(该品牌未配置 competitors,直接返回 score=0.5 confidence=0,reasoning 写"无 ground truth")
+{% endif %}
+
+【被评分的问题】
+question_id: {{ question.id }}
+设计目的: {{ question.design_purpose }}
+
+【LLM 的回答】
+{{ response }}
+
+【评分要求】
+{% if brand.competitors %}
+- 数一下回答中明确提及了 ground truth 竞品集合中的几个(中文名、英文名、别名命中都算)
+- score = 命中数 / ground truth 总数(向 [0, 1] 归一化)
+  - 全部命中 → 1.0
+  - 命中一半 → 0.5
+  - 一个都没提 → 0.0
+- 只算 ground truth 集合内的竞品。回答中提到 ground truth 之外的品牌不加分也不扣分
+{% else %}
+- 直接返回 score=0.5 confidence=0,reasoning 写"该品牌未配置 ground truth 竞品"
+{% endif %}
+
+只输出 JSON,字段为 score(0-1 浮点数)/ confidence(0-1 浮点数)/ reasoning(中文,不超过 80 字,列出命中的竞品)。

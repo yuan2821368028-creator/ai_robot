@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 后端单体仓（packages/* + platform/{bff,authz,identity,ai-gateway} + modules/*）
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # corepack 按根 package.json 的 packageManager(pnpm@10.15.0)激活
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # 模块契约（manifest）校验：schema + 全局唯一性
+      - run: pnpm contracts:check
+      - run: pnpm typecheck
+      # 平台底座测试（authz RBAC + contracts），node:test
+      - run: pnpm test
+      # lint 暂为空门（后端各包尚未声明 lint script），保留占位待补
+      - run: pnpm lint
+
+  # 门户（platform/shell 是 Vben 自带独立 monorepo，pnpm@11.2.2）
+  portal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platform/shell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Vben 内部包需先 stub 生成类型入口
+      - run: pnpm -r run --if-present stub
+      - run: pnpm run check:type
+      - run: pnpm run build:antd
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192

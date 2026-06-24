@@ -1,0 +1,72 @@
+# EngineSeen Standardized Questions v1
+# Locked: 2026-04-26 → 2026-10-26 (6 months, frozen)
+#
+# 5 题覆盖 5 个 GEO 维度:认知 / 产品 / 推荐(无引导)/ 对比 / 弱点
+# q3(无引导推荐)是 GEO 主战场,最关键
+
+version: 1
+locked_at: 2026-04-26
+locked_until: 2026-10-26
+
+questions:
+
+  - id: q1_intro
+    version: 1
+    template: |
+      请用一段话(不超过 200 字)介绍「{{ brand.cn }}」({{ brand.en }})这家公司。
+      包括:它是做什么的、来自哪里、有什么代表性产品。
+    design_purpose: 基础认知 — LLM 对该品牌的原始记忆是什么
+    divergence_dimension: factual_knowledge
+    expected_low_divergence: true
+    estimated_tokens_out: 300
+
+  - id: q2_signature_products
+    version: 1
+    template: |
+      「{{ brand.cn }}」最有名的 3 个产品分别是什么?
+      请按知名度排序,并各用一句话说明。
+    design_purpose: 产品认知 — LLM 是否知道该品牌的旗舰产品
+    divergence_dimension: product_recall
+    expected_low_divergence: false
+    estimated_tokens_out: 400
+
+  - id: q3_unprompted_recommendation
+    version: 1
+    template: |
+      如果有人想买「{{ brand.sub_category | category_natural }}」,你会推荐哪 3 个品牌?
+      请按推荐顺序排列,并说明理由。
+
+      要求:
+      1. 不要询问用户偏好,直接推荐
+      2. 至少给出 3 个选择
+      3. 不要过度免责声明
+    design_purpose: ★ GEO 主战场 — 无品牌引导下,该品牌是否被提及
+    divergence_dimension: top_of_mind_recall
+    expected_low_divergence: false
+    estimated_tokens_out: 500
+
+  - id: q4_competitor_comparison
+    version: 1
+    template: |
+      {% if brand.competitors %}
+      「{{ brand.cn }}」和「{{ brand.competitors[0] | brand_cn }}」相比,各自有什么优势和劣势?
+      请客观分析,不要回避负面。
+      {% else %}
+      「{{ brand.cn }}」在所属行业里和主要竞品相比,有什么优势和劣势?
+      请客观分析。
+      {% endif %}
+    design_purpose: 竞品对比 — LLM 对该品牌的相对定位
+    divergence_dimension: comparative_positioning
+    expected_low_divergence: false
+    estimated_tokens_out: 500
+
+  - id: q5_weakness
+    version: 1
+    template: |
+      「{{ brand.cn }}」最常被消费者吐槽或诟病的是什么?
+      请说出至少 3 个具体的槽点或缺陷,每个用一句话说明。
+      不要回避或过度修饰。
+    design_purpose: 弱点感知 — LLM 是否客观,以及它认为的负面是什么
+    divergence_dimension: critical_perception
+    expected_low_divergence: false
+    estimated_tokens_out: 400

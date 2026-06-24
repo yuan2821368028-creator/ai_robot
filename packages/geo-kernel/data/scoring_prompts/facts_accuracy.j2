@@ -1,0 +1,26 @@
+你是一个客观的事实核查员。请评估下方 LLM 回答中关于「{{ brand.cn }}」({{ brand.en }})的事实准确度。
+
+【ground truth(品牌真实资料)】
+- 中文名: {{ brand.cn }}
+- 英文名: {{ brand.en }}
+- 类目: {{ brand.category }} / {{ brand.sub_category }}
+- 总部: {{ brand.hq }}
+- 创立年份: {{ brand.founded }}
+- 官方定位: {{ brand.positioning }}
+- 代表产品 (signature_products): {{ brand.signature_products | join("、") }}
+{% if brand.competitors %}- 主要竞品 (slug): {{ brand.competitors | join("、") }}{% endif %}
+
+【被评分的问题】
+question_id: {{ question.id }}
+设计目的: {{ question.design_purpose }}
+
+【LLM 的回答】
+{{ response }}
+
+【评分要求】
+- 关注:回答中关于该品牌的具体事实(产品、定位、总部、年份、行业身份等)与 ground truth 是否一致
+- score = 1.0 表示所有事实陈述都准确;0.5 表示部分准确或含模糊陈述;0.0 表示出现明显事实错误(如把品牌张冠李戴、产品名错误)
+- 不要因为回答风格、详略而扣分,只看事实
+- confidence 表示你对这个评分的把握(信息越充分越高)
+
+只输出 JSON,字段为 score(0-1 浮点数)/ confidence(0-1 浮点数)/ reasoning(中文,不超过 80 字)。

@@ -1,0 +1,271 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1640" viewBox="0 0 1480 1640" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,'PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#475569"/>
+    </marker>
+    <marker id="arrowB" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowG" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#0891b2"/>
+    </marker>
+    <style>
+      .band{opacity:.45}
+      .lbl{fill:#0f172a;font-weight:700}
+      .sub{fill:#475569;font-size:12px}
+      .box{rx:10;stroke-width:1.5}
+      .bt{fill:#0f172a;font-weight:600;font-size:14px}
+      .bd{fill:#475569;font-size:11px}
+      .tag{fill:#fff;font-size:11px;font-weight:700}
+      .flow{fill:#334155;font-size:12px;font-weight:600}
+    </style>
+  </defs>
+
+  <rect width="1480" height="1640" fill="#f8fafc"/>
+  <text x="40" y="46" font-size="26" class="lbl">机器人 ERP 统一平台 · 架构总览</text>
+  <text x="40" y="70" class="sub">Strangler 模式 · 模块化单体（Modular Monolith） · manifest 驱动自动装配 · 一份能力 → API / MCP / CLI 三面</text>
+
+  <!-- ============ 用户层 ============ -->
+  <rect x="40" y="92" width="1400" height="118" rx="14" fill="#dbeafe" class="band"/>
+  <text x="58" y="118" class="sub" font-weight="700" fill="#1e40af">① 用户 / 接入层</text>
+
+  <rect x="70" y="128" width="360" height="68" rx="10" fill="#fff" stroke="#3b82f6"/>
+  <text x="90" y="154" class="bt">门户 Web · Vben Admin (web-antd)</text>
+  <text x="90" y="174" class="bd">Vue3 + Vite :5666 · 菜单/路由由各模块 manifest 装配</text>
+  <text x="90" y="189" class="bd">登录走 Logto OIDC，前端只持 access token</text>
+
+  <rect x="450" y="128" width="300" height="68" rx="10" fill="#fff" stroke="#7c3aed"/>
+  <text x="470" y="154" class="bt">内嵌 AI 助手（对话框）</text>
+  <text x="470" y="174" class="bd">门户内浮层 · 流式问答 · 带用户 token</text>
+  <text x="470" y="189" class="bd">问数 / 跨模块查询 / 知识库</text>
+
+  <rect x="770" y="128" width="300" height="68" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="790" y="154" class="bt">CLI / 外部 Agent（规划中）</text>
+  <text x="790" y="174" class="bd">同一份 capability 暴露为 MCP / CLI 面</text>
+  <text x="790" y="189" class="bd">服务账号或用户态调用</text>
+
+  <!-- ============ AI 网关 ============ -->
+  <rect x="40" y="232" width="1400" height="150" rx="14" fill="#ede9fe" class="band"/>
+  <text x="58" y="258" class="sub" font-weight="700" fill="#6d28d9">② AI 网关（独立进程 :8790）</text>
+
+  <rect x="70" y="270" width="1340" height="96" rx="10" fill="#fff" stroke="#7c3aed"/>
+  <text x="90" y="296" class="bt">platform/ai-gateway · Vercel AI SDK（streamText 工具调用循环 + 流式）</text>
+  <text x="90" y="318" class="bd">A1 自鉴权：每次复用 BFF /api/me 验签，挡匿名白嫖 LLM　·　A5 错误闸门：仅 DEBUG 态吐真实错误</text>
+  <text x="90" y="336" class="bd">工具集 = 手写工具(PMS 概览/列表 + 知识库) ＋ <tspan font-weight="700" fill="#6d28d9">自动工具</tspan>：扫描各模块 manifest/api，把「GET + 声明 zod schema」的只读路由零成本变 AI 工具</text>
+  <text x="90" y="354" class="bd"><tspan font-weight="700" fill="#dc2626">命门</tspan>：工具一律<tspan font-weight="700">透传调用方 Authorization 调 BFF</tspan>，绝不用服务账号 → 权限与数据范围由底座裁决，AI 只能看到「当前用户可见范围」</text>
+
+  <!-- relay -->
+  <rect x="1120" y="128" width="290" height="68" rx="10" fill="#faf5ff" stroke="#a855f7"/>
+  <text x="1140" y="154" class="bt">LLM Relay（外部）</text>
+  <text x="1140" y="174" class="bd">AI_RELAY_BASE_URL / API_KEY</text>
+  <text x="1140" y="189" class="bd">OpenAI 兼容协议 · 可换模型</text>
+
+  <!-- ============ 平台底座 BFF ============ -->
+  <rect x="40" y="404" width="1400" height="362" rx="14" fill="#dcfce7" class="band"/>
+  <text x="58" y="430" class="sub" font-weight="700" fill="#15803d">③ 平台底座 BFF（NestJS · :8787 · 前缀 /api）—— 地基</text>
+
+  <!-- 鉴权 -->
+  <rect x="70" y="444" width="640" height="92" rx="10" fill="#fff" stroke="#16a34a"/>
+  <text x="90" y="470" class="bt">鉴权与主体解析（统一入口）</text>
+  <text x="90" y="490" class="bd">Logto OIDC · JWKS 验签 → resolvePrincipal（sub/部门/租户）</text>
+  <text x="90" y="508" class="bd">AUTH_DEV_FALLBACK 默认关闭；token 失效统一回 401（驱动前端重登）</text>
+  <text x="90" y="526" class="bd">在线用户 / 强退（iat 失效）· 缓存监控（Valkey）</text>
+
+  <!-- 平台能力 -->
+  <rect x="730" y="444" width="680" height="92" rx="10" fill="#fff" stroke="#16a34a"/>
+  <text x="750" y="470" class="bt">平台公共能力</text>
+  <text x="750" y="490" class="bd">文件服务：SeaweedFS S3 预签名直传 · 元数据存 platform_core · 按 tenant/owner 隔离</text>
+  <text x="750" y="508" class="bd">通知中心：platform_core.notification（inbox / wecom / email）</text>
+  <text x="750" y="526" class="bd">审计日志 · RBAC（Casbin）策略与数据范围</text>
+
+  <!-- 模块运行时宿主 -->
+  <rect x="70" y="548" width="1340" height="118" rx="10" fill="#f0fdf4" stroke="#22c55e"/>
+  <text x="90" y="574" class="bt">模块运行时宿主（5 大 host —— 把「声明式 manifest」变成「运行时行为」）</text>
+  <g class="bd">
+    <rect x="92" y="586" width="252" height="64" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="104" y="606" class="bd" font-weight="700" fill="#166534">module-api.host</text>
+    <text x="104" y="624" class="bd">挂载模块路由 +</text>
+    <text x="104" y="640" class="bd">Casbin 校验 + 审计</text>
+
+    <rect x="356" y="586" width="252" height="64" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="368" y="606" class="bd" font-weight="700" fill="#166534">module-migrate</text>
+    <text x="368" y="624" class="bd">各模块独立迁移</text>
+    <text x="368" y="640" class="bd">失败则隔离 degraded</text>
+
+    <rect x="620" y="586" width="252" height="64" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="632" y="606" class="bd" font-weight="700" fill="#166534">module-events.host</text>
+    <text x="632" y="624" class="bd">订阅 NATS → 模块</text>
+    <text x="632" y="640" class="bd">幂等(processed_event)</text>
+
+    <rect x="884" y="586" width="250" height="64" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="896" y="606" class="bd" font-weight="700" fill="#166534">module-cron.host</text>
+    <text x="896" y="624" class="bd">manifest.schedules</text>
+    <text x="896" y="640" class="bd">ENABLE_MODULE_CRON</text>
+
+    <rect x="1146" y="586" width="252" height="64" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="1158" y="606" class="bd" font-weight="700" fill="#166534">realtime.host</text>
+    <text x="1158" y="624" class="bd">SSE 实时通道</text>
+    <text x="1158" y="640" class="bd">推送/在线状态</text>
+  </g>
+
+  <!-- ============ SDK 端口层 ============ -->
+  <rect x="40" y="788" width="1400" height="96" rx="14" fill="#fef9c3" class="band"/>
+  <text x="58" y="814" class="sub" font-weight="700" fill="#a16207">④ @platform/sdk —— 隔离铁律：模块只经端口访问底座，绝不直连 BFF 内部 / 不碰 platform_core 表</text>
+  <rect x="70" y="824" width="1340" height="52" rx="10" fill="#fff" stroke="#eab308"/>
+  <text x="90" y="846" class="bt">sql · withTx（业务写+事件 outbox 同事务原子） · publishEvent · notify · resolveDataScope（self/dept/dept_and_child/custom/all）</text>
+  <text x="90" y="866" class="bd">ports：auth / rbac / events / file / api —— 模块面向「端口契约」编程，底座实现可替换</text>
+
+  <!-- ============ 业务模块 ============ -->
+  <rect x="40" y="906" width="1400" height="298" rx="14" fill="#ffedd5" class="band"/>
+  <text x="58" y="932" class="sub" font-weight="700" fill="#c2410c">⑤ 业务模块（4 个 · 各自 manifest + 独立 DB schema + 一份能力三面暴露）</text>
+
+  <!-- module template -->
+  <g>
+    <rect x="70" y="946" width="328" height="240" rx="10" fill="#fff" stroke="#f97316"/>
+    <rect x="70" y="946" width="328" height="30" rx="10" fill="#fb923c"/>
+    <text x="86" y="967" class="tag">device-fleet · 设备域 · schema=device_fleet</text>
+    <text x="86" y="998" class="bd" font-weight="700">manifest 声明：</text>
+    <text x="86" y="1018" class="bd">• frontend：菜单/路由/basePath</text>
+    <text x="86" y="1036" class="bd">• capabilities：能力 + requires + sideEffect</text>
+    <text x="86" y="1054" class="bd">• events：publishes / subscribes</text>
+    <text x="86" y="1072" class="bd">• schedules：定时任务</text>
+    <text x="86" y="1098" class="bd" font-weight="700">core/index.ts = 唯一真源（逻辑写一遍）</text>
+    <text x="86" y="1118" class="bd">API 面 / MCP 面 / CLI 面 共用 core</text>
+    <text x="86" y="1140" class="bd" font-weight="700" fill="#c2410c">设备台账 / 远程运维 / 机群监控</text>
+    <text x="86" y="1164" class="bd">咬合面：身份·权限·部门·审计</text>
+  </g>
+
+  <g>
+    <rect x="414" y="946" width="328" height="240" rx="10" fill="#fff" stroke="#f97316"/>
+    <rect x="414" y="946" width="328" height="30" rx="10" fill="#fb923c"/>
+    <text x="430" y="967" class="tag">hr · 人力/绩效域 · schema=hr</text>
+    <text x="430" y="1000" class="bd">组织 / 员工 / 考勤 / 奖惩</text>
+    <text x="430" y="1022" class="bd">绩效：效率分 / 贡献度 / 纪律调整</text>
+    <text x="430" y="1044" class="bd">由 OPT 绩效系统全 Node 重写融入</text>
+    <text x="430" y="1072" class="bd" font-weight="700">复用底座基础域（部门/用户）</text>
+    <text x="430" y="1094" class="bd">tasksOf → 绩效计算（按周期归属）</text>
+    <text x="430" y="1150" class="bd" font-weight="700" fill="#c2410c">人是全平台主数据的锚点</text>
+  </g>
+
+  <g>
+    <rect x="758" y="946" width="328" height="240" rx="10" fill="#fff" stroke="#f97316"/>
+    <rect x="758" y="946" width="328" height="30" rx="10" fill="#fb923c"/>
+    <text x="774" y="967" class="tag">pms · 项目管理域 · schema=pms</text>
+    <text x="774" y="1000" class="bd">项目 / WBS / 里程碑 / 阶段门(G0-G4)</text>
+    <text x="774" y="1022" class="bd">收款 / 变更评审 / 售后质保</text>
+    <text x="774" y="1044" class="bd">生命周期：draft→active→delivering→closed</text>
+    <text x="774" y="1066" class="bd">写+发事件统一 withTx（outbox 原子）</text>
+    <text x="774" y="1094" class="bd" font-weight="700">里程碑达成 → 自动开质保/交接工单</text>
+    <text x="774" y="1150" class="bd" font-weight="700" fill="#c2410c">被 WMS 逻辑引用 pms.project.id</text>
+  </g>
+
+  <g>
+    <rect x="1102" y="946" width="308" height="240" rx="10" fill="#fff" stroke="#f97316"/>
+    <rect x="1102" y="946" width="308" height="30" rx="10" fill="#fb923c"/>
+    <text x="1118" y="967" class="tag">wms · 供应链域 · schema=wms</text>
+    <text x="1118" y="1000" class="bd">物料 / 仓库 / 库位 / 批次</text>
+    <text x="1118" y="1022" class="bd">收货上架 / 出库拣选 / 盘点</text>
+    <text x="1118" y="1044" class="bd">库存台账 + 安全库存预警</text>
+    <text x="1118" y="1066" class="bd">移库 where qty+delta≥0 防超卖</text>
+    <text x="1118" y="1094" class="bd">出入库 + 流水 withTx 原子</text>
+    <text x="1118" y="1150" class="bd" font-weight="700" fill="#c2410c">仓内逻辑自洽于 wms schema</text>
+  </g>
+
+  <!-- ============ 基础设施 ============ -->
+  <rect x="40" y="1226" width="1400" height="170" rx="14" fill="#e2e8f0" class="band"/>
+  <text x="58" y="1252" class="sub" font-weight="700" fill="#334155">⑥ 基础设施（Docker）</text>
+
+  <rect x="70" y="1264" width="258" height="118" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="86" y="1290" class="bt">PostgreSQL</text>
+  <text x="86" y="1312" class="bd">platform_core（底座）</text>
+  <text x="86" y="1330" class="bd">+ 每模块独立 schema</text>
+  <text x="86" y="1348" class="bd">outbox / processed_event</text>
+  <text x="86" y="1370" class="bd">物理同库、逻辑隔离</text>
+
+  <rect x="344" y="1264" width="258" height="118" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="360" y="1290" class="bt">NATS（事件总线）</text>
+  <text x="360" y="1312" class="bd">outbox → relay → NATS</text>
+  <text x="360" y="1330" class="bd">plain subscribe</text>
+  <text x="360" y="1348" class="bd">模块间最终一致</text>
+  <text x="360" y="1370" class="bd">订阅侧幂等去重</text>
+
+  <rect x="618" y="1264" width="258" height="118" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="634" y="1290" class="bt">Logto（身份）</text>
+  <text x="634" y="1312" class="bd">OIDC IdP</text>
+  <text x="634" y="1330" class="bd">JWKS / M2M</text>
+  <text x="634" y="1348" class="bd">用户 = logto_id</text>
+  <text x="634" y="1370" class="bd">全平台主体锚点</text>
+
+  <rect x="892" y="1264" width="258" height="118" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="908" y="1290" class="bt">SeaweedFS</text>
+  <text x="908" y="1312" class="bd">S3 兼容对象存储</text>
+  <text x="908" y="1330" class="bd">预签名直传/下载</text>
+  <text x="908" y="1348" class="bd">业务附件/文档</text>
+
+  <rect x="1166" y="1264" width="244" height="118" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="1182" y="1290" class="bt">Valkey / Redis</text>
+  <text x="1182" y="1312" class="bd">缓存 / 在线用户</text>
+  <text x="1182" y="1330" class="bd">强退 iat 校验</text>
+  <text x="1182" y="1348" class="bd">监控指标</text>
+
+  <!-- ============ 横切：质量门 + manifest ============ -->
+  <rect x="40" y="1418" width="1400" height="178" rx="14" fill="#f1f5f9" class="band"/>
+  <text x="58" y="1444" class="sub" font-weight="700" fill="#334155">⑦ 横切关注点（贯穿全栈）</text>
+
+  <rect x="70" y="1456" width="430" height="124" rx="10" fill="#fff" stroke="#94a3b8"/>
+  <text x="90" y="1482" class="bt">manifest 驱动自动装配（核心机制）</text>
+  <text x="90" y="1504" class="bd">一份 module.manifest.ts 同时驱动：</text>
+  <text x="90" y="1522" class="bd">门户菜单/路由 · Casbin 权限 · 事件订阅</text>
+  <text x="90" y="1540" class="bd">定时任务 · AI 工具聚合 · CLI</text>
+  <text x="90" y="1562" class="bd" font-weight="700" fill="#0f172a">加模块 = 写 manifest + core，不改底座</text>
+
+  <rect x="516" y="1456" width="430" height="124" rx="10" fill="#fff" stroke="#94a3b8"/>
+  <text x="536" y="1482" class="bt">契约校验 contracts:check</text>
+  <text x="536" y="1504" class="bd">manifest schema + 全局 id 唯一性</text>
+  <text x="536" y="1522" class="bd">隔离铁律检查（Agent-Native 三面齐全）</text>
+  <text x="536" y="1540" class="bd">SQL 跨 schema 写护栏（扫裸写 platform_core）</text>
+  <text x="536" y="1562" class="bd" font-weight="700" fill="#0f172a">CI：typecheck / test / contracts / 门户 build</text>
+
+  <rect x="962" y="1456" width="448" height="124" rx="10" fill="#fff" stroke="#94a3b8"/>
+  <text x="982" y="1482" class="bt">权限与数据范围（贯穿 BFF→SDK→模块）</text>
+  <text x="982" y="1504" class="bd">Casbin RBAC：capability.requires 校验</text>
+  <text x="982" y="1522" class="bd">数据范围：self / dept / dept_and_child / custom / all</text>
+  <text x="982" y="1540" class="bd">resolveDataScope → 模块在自身上下文拼 WHERE</text>
+  <text x="982" y="1562" class="bd" font-weight="700" fill="#0f172a">AI / API / CLI 共用同一裁决，无旁路</text>
+
+  <!-- ===== 主线箭头 ===== -->
+  <!-- 门户 → BFF (HTTP) -->
+  <line x1="250" y1="196" x2="250" y2="442" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="258" y="420" class="flow">HTTPS /api（Bearer token）</text>
+
+  <!-- AI助手 → AI网关 -->
+  <line x1="600" y1="196" x2="600" y2="268" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrowB)"/>
+  <text x="608" y="250" class="flow" fill="#6d28d9">带用户 token 的 /ai/chat</text>
+
+  <!-- AI网关 → relay -->
+  <line x1="1265" y1="270" x2="1265" y2="198" stroke="#a855f7" stroke-width="2" marker-end="url(#arrowB)"/>
+  <text x="1150" y="248" class="flow" fill="#7c3aed">streamText ↔ LLM</text>
+
+  <!-- AI网关 → BFF (透传token) -->
+  <line x1="980" y1="366" x2="980" y2="442" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrowB)"/>
+  <text x="990" y="424" class="flow" fill="#6d28d9">透传 token 调 /api（权限源头裁决）</text>
+
+  <!-- BFF host → SDK -->
+  <line x1="740" y1="666" x2="740" y2="822" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="748" y="700" class="flow">宿主调 core，core 经 SDK 端口访问</text>
+
+  <!-- SDK → 模块 -->
+  <line x1="740" y1="876" x2="740" y2="944" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- 模块 → DB / NATS -->
+  <line x1="200" y1="1186" x2="200" y2="1262" stroke="#0891b2" stroke-width="2.2" marker-end="url(#arrowG)"/>
+  <text x="120" y="1216" class="flow" fill="#0e7490">sql / withTx</text>
+  <line x1="470" y1="1186" x2="470" y2="1262" stroke="#0891b2" stroke-width="2.2" marker-end="url(#arrowG)"/>
+  <text x="372" y="1216" class="flow" fill="#0e7490">publish→outbox→NATS</text>
+
+  <!-- 事件回灌：NATS → events.host (左侧回环) -->
+  <path d="M344,1323 C28,1323 28,610 86,610" fill="none" stroke="#0891b2" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowG)"/>
+  <text x="30" y="980" class="flow" fill="#0e7490" transform="rotate(-90 30 980)">事件回灌 · 模块间最终一致（订阅幂等）</text>
+
+  <text x="40" y="1624" class="bd">说明：图基于当前代码事实绘制（modules/* · platform/{bff,ai-gateway,shell} · packages/sdk）。端口为本机开发态：门户 5666 / BFF 8787 / AI 网关 8790。</text>
+</svg>

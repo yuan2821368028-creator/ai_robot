@@ -1,0 +1,313 @@
+version: 2
+locked_at: 2026-04-27
+locked_until: 2026-10-27
+common_system_prompt_id: system_v1
+
+# Schema:
+#   id: 内部 slug
+#   region: cn / global / search
+#   provider: openai_compatible / deepseek / volcengine / dashscope / moonshot / zhipu / baidu / tencent / minimax / iflytek / baichuan / sensetime / google_genai / anthropic / xai / mistral / cohere / perplexity
+#   api_base: 默认接入点(国内厂商已知,海外走中转默认 xAAPI)
+#   litellm_model: litellm 路由前缀
+#   requires_api_key: bool
+#   api_key_env: 环境变量名(从 .env / engine_secrets 读)
+#   tutorial_url: 厂商文档/注册指南
+#   register_url: 注册直链
+#   description_zh / description_en
+#   strengths_zh: 中文场景特长
+#   cost_input_per_1k_tokens / cost_output_per_1k_tokens
+#   is_proxy: bool — 海外走中转
+#   proxy_url_user_configurable: bool
+#   enabled: bool
+
+engines:
+  # ───────── 国内 11 ─────────
+  - id: deepseek-v4-pro
+    region: cn
+    provider: deepseek
+    litellm_model: deepseek/deepseek-v4-pro
+    api_base: https://api.deepseek.com/v1
+    api_key_env: DEEPSEEK_API_KEY
+    tutorial_url: https://api-docs.deepseek.com/zh-cn/
+    register_url: https://platform.deepseek.com/sign_up
+    description_zh: "DeepSeek 旗舰模型,推理 + 代码强,性价比高"
+    strengths_zh: ["推理","代码","数学","技术问答"]
+    cost_input_per_1k_tokens: 0.0014
+    cost_output_per_1k_tokens: 0.0028
+    enabled: true
+
+  - id: doubao-seed-2-pro
+    region: cn
+    provider: volcengine
+    litellm_model: volcengine/doubao-seed-2-pro
+    api_base: https://ark.cn-beijing.volces.com/api/v3
+    api_key_env: VOLCENGINE_API_KEY
+    tutorial_url: https://www.volcengine.com/docs/82379
+    register_url: https://console.volcengine.com/ark
+    description_zh: "字节跳动豆包,抖音生态强绑定,本土化场景"
+    strengths_zh: ["抖音生态","本土化","品牌新知","本地服务"]
+    cost_input_per_1k_tokens: 0.0008
+    cost_output_per_1k_tokens: 0.002
+    enabled: false
+
+  - id: qwen3-max
+    region: cn
+    provider: dashscope
+    litellm_model: dashscope/qwen3-max
+    api_base: https://dashscope.aliyuncs.com/compatible-mode/v1
+    api_key_env: DASHSCOPE_API_KEY
+    tutorial_url: https://help.aliyun.com/zh/dashscope/
+    register_url: https://dashscope.console.aliyun.com/
+    description_zh: "阿里通义千问,电商/淘宝/1688 生态绑定"
+    strengths_zh: ["电商","商品知识","淘系生态","B2B"]
+    cost_input_per_1k_tokens: 0.0024
+    cost_output_per_1k_tokens: 0.0096
+    enabled: false
+
+  - id: kimi-k2
+    region: cn
+    provider: moonshot
+    litellm_model: moonshot/kimi-k2
+    api_base: https://api.moonshot.cn/v1
+    api_key_env: MOONSHOT_API_KEY
+    tutorial_url: https://platform.moonshot.cn/docs
+    register_url: https://platform.moonshot.cn/console/account/sign-in
+    description_zh: "月之暗面 Kimi,长文本(200K+)最强,学术研究"
+    strengths_zh: ["长文本","学术","深度研究","报告生成"]
+    cost_input_per_1k_tokens: 0.012
+    cost_output_per_1k_tokens: 0.012
+    enabled: false
+
+  - id: glm-5
+    region: cn
+    provider: zhipu
+    litellm_model: zhipu/glm-5
+    api_base: https://open.bigmodel.cn/api/paas/v4
+    api_key_env: ZHIPU_API_KEY
+    tutorial_url: https://open.bigmodel.cn/dev/api
+    register_url: https://open.bigmodel.cn/
+    description_zh: "智谱 AI GLM-5,学术 + 技术词汇,清华系"
+    strengths_zh: ["学术","技术","知识图谱"]
+    cost_input_per_1k_tokens: 0.0010
+    cost_output_per_1k_tokens: 0.0010
+    enabled: false
+
+  - id: ernie-4-turbo
+    region: cn
+    provider: baidu
+    litellm_model: baidu/ernie-4.0-turbo-8k
+    api_base: https://aip.baidubce.com/rpc/2.0/ai_custom/v1/wenxinworkshop/chat
+    api_key_env: BAIDU_API_KEY
+    tutorial_url: https://cloud.baidu.com/doc/WENXINWORKSHOP/index.html
+    register_url: https://console.bce.baidu.com/qianfan/
+    description_zh: "百度文心一言,百度搜索 + 百科直连"
+    strengths_zh: ["百度搜索","百度百科","本土化","新闻热点"]
+    cost_input_per_1k_tokens: 0.030
+    cost_output_per_1k_tokens: 0.060
+    enabled: false
+
+  - id: hunyuan-turbo
+    region: cn
+    provider: tencent
+    litellm_model: tencent/hunyuan-turbo
+    api_base: https://hunyuan.tencentcloudapi.com
+    api_key_env: TENCENT_HUNYUAN_API_KEY
+    tutorial_url: https://cloud.tencent.com/document/product/1729
+    register_url: https://console.cloud.tencent.com/hunyuan/
+    description_zh: "腾讯混元,微信生态 + 搜一搜数据源"
+    strengths_zh: ["微信生态","公众号","搜一搜"]
+    cost_input_per_1k_tokens: 0.0030
+    cost_output_per_1k_tokens: 0.0100
+    enabled: false
+
+  - id: minimax-abab7-pro
+    region: cn
+    provider: minimax
+    litellm_model: minimax/abab7-pro
+    api_base: https://api.minimax.chat/v1
+    api_key_env: MINIMAX_API_KEY
+    tutorial_url: https://api.minimax.chat/document/guides/api
+    register_url: https://api.minimax.chat/user-center/sign-up
+    description_zh: "MiniMax abab7,角色扮演 + 多模态创作"
+    strengths_zh: ["创作","角色扮演","多模态"]
+    cost_input_per_1k_tokens: 0.005
+    cost_output_per_1k_tokens: 0.005
+    enabled: false
+
+  - id: spark-x1
+    region: cn
+    provider: iflytek
+    litellm_model: iflytek/spark-x1
+    api_base: https://spark-api-open.xf-yun.com/v1
+    api_key_env: IFLYTEK_SPARK_API_KEY
+    tutorial_url: https://www.xfyun.cn/doc/spark/Web.html
+    register_url: https://xinghuo.xfyun.cn/
+    description_zh: "讯飞星火 X1,教育 + 语音场景"
+    strengths_zh: ["教育","语音","政企"]
+    cost_input_per_1k_tokens: 0.0050
+    cost_output_per_1k_tokens: 0.0050
+    enabled: false
+
+  - id: baichuan4-turbo
+    region: cn
+    provider: baichuan
+    litellm_model: baichuan/baichuan4-turbo
+    api_base: https://api.baichuan-ai.com/v1
+    api_key_env: BAICHUAN_API_KEY
+    tutorial_url: https://platform.baichuan-ai.com/docs
+    register_url: https://platform.baichuan-ai.com/
+    description_zh: "百川 Baichuan4,知识问答"
+    strengths_zh: ["知识问答","常识","传统文化"]
+    cost_input_per_1k_tokens: 0.005
+    cost_output_per_1k_tokens: 0.005
+    enabled: false
+
+  - id: sensechat-6
+    region: cn
+    provider: sensetime
+    litellm_model: sensetime/sensechat-6
+    api_base: https://api.sensenova.cn/v1/llm
+    api_key_env: SENSETIME_API_KEY
+    tutorial_url: https://platform.sensenova.cn/doc
+    register_url: https://platform.sensenova.cn/
+    description_zh: "商汤日日新 6.0,视觉多模态强项"
+    strengths_zh: ["视觉","多模态","B2B"]
+    cost_input_per_1k_tokens: 0.040
+    cost_output_per_1k_tokens: 0.080
+    enabled: false
+
+  # ───────── 海外 6(走中转,默认 xAAPI) ─────────
+  - id: gpt-5.5
+    region: global
+    provider: openai_compatible
+    litellm_model: openai/gpt-5.5
+    api_base: https://xaapi.ai/v1
+    api_key_env: OPENAI_API_KEY
+    tutorial_url: https://xaapi.ai/docs
+    register_url: https://xaapi.ai/
+    description_zh: "OpenAI GPT-5.5(中转),通用最强,英文场景"
+    strengths_zh: ["通用","英文","代码","推理"]
+    cost_input_per_1k_tokens: 0.005
+    cost_output_per_1k_tokens: 0.015
+    is_proxy: true
+    proxy_url_user_configurable: true
+    enabled: true
+
+  - id: claude-4-opus
+    region: global
+    provider: openai_compatible
+    litellm_model: openai/claude-4-opus
+    api_base: https://xaapi.ai/v1
+    api_key_env: OPENAI_API_KEY
+    tutorial_url: https://xaapi.ai/docs
+    register_url: https://xaapi.ai/
+    description_zh: "Anthropic Claude 4 Opus(中转),长上下文 + 严谨推理"
+    strengths_zh: ["长上下文","严谨","中英文均衡"]
+    cost_input_per_1k_tokens: 0.015
+    cost_output_per_1k_tokens: 0.075
+    is_proxy: true
+    proxy_url_user_configurable: true
+    enabled: false
+
+  - id: gemini-3-pro
+    region: global
+    provider: openai_compatible
+    litellm_model: openai/gemini-3-pro
+    api_base: https://xaapi.ai/v1
+    api_key_env: OPENAI_API_KEY
+    tutorial_url: https://xaapi.ai/docs
+    register_url: https://xaapi.ai/
+    description_zh: "Google Gemini 3 Pro(中转),多模态 + Google 知识"
+    strengths_zh: ["多模态","Google 知识","视频","图像"]
+    cost_input_per_1k_tokens: 0.0035
+    cost_output_per_1k_tokens: 0.0105
+    is_proxy: true
+    proxy_url_user_configurable: true
+    enabled: false
+
+  - id: grok-4
+    region: global
+    provider: openai_compatible
+    litellm_model: openai/grok-4
+    api_base: https://xaapi.ai/v1
+    api_key_env: OPENAI_API_KEY
+    tutorial_url: https://xaapi.ai/docs
+    register_url: https://xaapi.ai/
+    description_zh: "xAI Grok 4(中转),X/Twitter 实时数据"
+    strengths_zh: ["X/Twitter","实时","时事"]
+    cost_input_per_1k_tokens: 0.005
+    cost_output_per_1k_tokens: 0.015
+    is_proxy: true
+    proxy_url_user_configurable: true
+    enabled: false
+
+  - id: llama-5-405b
+    region: global
+    provider: openai_compatible
+    litellm_model: openai/llama-5-405b
+    api_base: https://xaapi.ai/v1
+    api_key_env: OPENAI_API_KEY
+    tutorial_url: https://xaapi.ai/docs
+    register_url: https://xaapi.ai/
+    description_zh: "Meta Llama 5 405B(中转),开源旗舰"
+    strengths_zh: ["开源","可微调"]
+    cost_input_per_1k_tokens: 0.0025
+    cost_output_per_1k_tokens: 0.0079
+    is_proxy: true
+    proxy_url_user_configurable: true
+    enabled: false
+
+  - id: mistral-large-3
+    region: global
+    provider: openai_compatible
+    litellm_model: openai/mistral-large-3
+    api_base: https://xaapi.ai/v1
+    api_key_env: OPENAI_API_KEY
+    tutorial_url: https://xaapi.ai/docs
+    register_url: https://xaapi.ai/
+    description_zh: "Mistral Large 3(中转),欧元区代表"
+    strengths_zh: ["欧洲市场","多语言"]
+    cost_input_per_1k_tokens: 0.003
+    cost_output_per_1k_tokens: 0.009
+    is_proxy: true
+    proxy_url_user_configurable: true
+    enabled: false
+
+  # ───────── 搜索增强 3 ─────────
+  - id: perplexity-sonar-pro
+    region: search
+    provider: perplexity
+    litellm_model: perplexity/sonar-pro
+    api_base: https://api.perplexity.ai
+    api_key_env: PERPLEXITY_API_KEY
+    tutorial_url: https://docs.perplexity.ai/
+    register_url: https://www.perplexity.ai/settings/api
+    description_zh: "Perplexity Sonar Pro,带 citation 的搜索增强 LLM"
+    strengths_zh: ["citation","搜索","事实核查"]
+    cost_input_per_1k_tokens: 0.003
+    cost_output_per_1k_tokens: 0.015
+    enabled: false
+
+  - id: tencent-yuanbao
+    region: search
+    provider: tencent
+    litellm_model: tencent/yuanbao
+    api_base: https://yuanbao.tencent.com/openapi/v1
+    api_key_env: TENCENT_YUANBAO_API_KEY
+    tutorial_url: https://yuanbao.tencent.com/api-docs
+    register_url: https://yuanbao.tencent.com/
+    description_zh: "腾讯元宝(微信搜一搜引擎),实时网页 + 微信内容"
+    strengths_zh: ["微信生态","实时网页","本土搜索"]
+    enabled: false
+
+  - id: quark-ai
+    region: search
+    provider: alibaba
+    litellm_model: alibaba/quark
+    api_base: https://api.quark.cn/v1   # 占位,实际未公开
+    api_key_env: QUARK_API_KEY
+    tutorial_url: https://quark.sm.cn/
+    register_url: https://quark.sm.cn/
+    description_zh: "夸克 AI 搜索(阿里),浏览器 + 学术资料"
+    strengths_zh: ["学术","教育","年轻用户"]
+    enabled: false

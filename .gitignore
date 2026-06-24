@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+.turbo/
+.DS_Store
+
+# 运行时容器数据卷（postgres/valkey/seaweedfs 等），非源码
+infra/data/
+
+# 防御性密钥拦截(永不提交)
+*.pem
+*.p12
+.wecom_key
+*.local

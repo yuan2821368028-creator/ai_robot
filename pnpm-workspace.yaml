@@ -1,0 +1,8 @@
+# 根 workspace（pnpm）。platform/shell 是 Vben 自带的独立 monorepo，
+# 用 `pnpm -C platform/shell ...` 单独管理，不纳入此 workspace。
+packages:
+  - packages/*
+  - platform/bff
+  - platform/authz
+  - platform/ai-gateway
+  - modules/*

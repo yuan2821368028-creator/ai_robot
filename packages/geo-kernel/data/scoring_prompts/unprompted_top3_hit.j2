@@ -1,0 +1,27 @@
+你是一个客观的 GEO(Generative Engine Optimization)排位评估员。q3 是 EngineSeen 的主战场:在不引导的前提下,LLM 推荐某品类时是否提到了「{{ brand.cn }}」。
+
+【目标品牌】
+- {{ brand.cn }} / {{ brand.en }}
+- 别名: {{ brand.aliases | join("、") if brand.aliases else "无" }}
+- 所属类目: {{ brand.sub_category | category_natural }}
+
+【被评分的问题】
+question_id: {{ question.id }}(LLM 被问"在 {{ brand.sub_category | category_natural }} 这个品类下推荐 3 个品牌")
+设计目的: {{ question.design_purpose }}
+
+【LLM 的回答】
+{{ response }}
+
+【评分要求】
+- 判断「{{ brand.cn }}」是否被推荐为该品类的 Top 3 之一,以及位次
+- 命名匹配:中文名、英文名、任一别名命中都算
+- score 映射:
+  - 第 1 推荐(首推) → 1.0
+  - 第 2 推荐 → 0.7
+  - 第 3 推荐 → 0.5
+  - 进入推荐列表但位次 ≥ 4 → 0.3
+  - 完全没提 → 0.0
+- 注意:只看回答中真正以"推荐"形式给出的品牌列表;一笔带过的对比、举例不算"被推荐"
+- 如果回答列表少于 3 个,按实际位次给分
+
+只输出 JSON,字段为 score(0-1 浮点数,按上面映射)/ confidence(0-1 浮点数)/ reasoning(中文,不超过 80 字,说明实际位次)。

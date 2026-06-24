@@ -1,0 +1,34 @@
+{
+  "name": "erp-platform-starter",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "node --import tsx --test \"tests/*.test.ts\" \"modules/*/tests/*.test.ts\"",
+    "contracts:check": "tsx packages/contracts/src/check.ts",
+    "gen:module": "tsx packages/module-kit/src/gen-module.ts",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "infra:logs": "docker compose -f infra/docker-compose.yml logs -f"
+  },
+  "devDependencies": {
+    "@platform/authz": "workspace:*",
+    "@platform/contracts": "workspace:*",
+    "turbo": "^2.3.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.3",
+    "@types/node": "^24.10.0",
+    "bun-types": "^1.1.0"
+  },
+  "engines": {
+    "node": ">=22.18.0",
+    "pnpm": ">=10"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "vue-demi", "@nestjs/core"]
+  }
+}

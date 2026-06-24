@@ -1,0 +1,23 @@
+name: wecom-bot
+
+# 精简版:只跑 Postgres。NATS/对象存储/可观测/Logto 已移除;
+# 代码里 Valkey/NATS/S3 不可用时自动降级,不阻断启动。
+services:
+  # ---- PostgreSQL + pgvector (平台库) ----
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-erp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_strong}
+      POSTGRES_DB: ${POSTGRES_DB:-erp_platform}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./init/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-erp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
