@@ -147,6 +147,8 @@ export interface BotSettings {
   m2m_client_secret: string;
   m2m_resource: string;
   m2m_scope: string;
+  /** ERP API 基址:代发私信 / 解析 userid 经此(ERP 在企微可信 IP) */
+  erp_api_base: string;
   // 语音识别(火山引擎/豆包 大模型录音文件极速版)
   volc_app_id: string;
   volc_access_token: string;

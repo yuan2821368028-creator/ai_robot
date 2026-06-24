@@ -150,6 +150,7 @@ const SECTIONS: Section[] = [
       { key: 'm2m_client_secret', label: 'Client Secret', type: 'password' },
       { key: 'm2m_resource', label: 'Resource', type: 'text', placeholder: 'https://api.robot-erp.local' },
       { key: 'm2m_scope', label: 'Scope(可空)', type: 'text', placeholder: 'all' },
+      { key: 'erp_api_base', label: 'ERP API 基址(代发私信/解析userid)', type: 'text', placeholder: 'https://platform.tegene.com/api' },
     ],
   },
 ];

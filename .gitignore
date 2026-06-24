@@ -14,3 +14,5 @@ infra/data/
 *.p12
 .wecom_key
 *.local
+__pycache__/
+*.pyc

@@ -1,148 +1,160 @@
-# ERP Platform Starter（系统管理基座脚手架）
+# 天工群聊机器人 · WeCom Group-Chat Bot
 
-一个可复用的**前后端一体平台底座**，从生产 ERP 平台抽离而来，**只保留地基 + 系统管理**，业务模块已全部移除，另附一个最小 `demo` 模块作"照着抄"的模板。拿它直接开发新项目。
+企业微信群聊 AI 助手。**本地解密读取全量群消息** → LLM Agent(可联动 ERP 系统)→ **按"说话人本人的权限"** 回复;支持 **@、叫名字唤醒、追问接话、语音提问**,以及 **主动私信本人 / 群播报**。配套 **Web 管理控制台**,机器人、群、模型、解密、语音、ERP 对接等**全部在网页上配置,不用改代码**。
 
-- **前端**：Vue 3 + [Vben Admin](https://github.com/vbenjs/vue-vben-admin) 5.x + Ant Design Vue（门户外壳，按权限动态生成菜单/路由）
-- **后端**：NestJS BFF（统一鉴权 + 模块装配宿主 + 平台能力）
-- **权限**：node-casbin RBAC + 数据范围（self / dept / dept_and_child / custom / all）
-- **身份**：Logto（OIDC）；**开发态默认免登录**，无需配 Logto 即可进系统
-- **模块化**：每个业务域是可插拔模块，`module.manifest.ts` 声明即接入，平台自动挂载 API/事件/迁移/MCP/CLI，**新增模块零改平台代码**
-- 基础设施：PostgreSQL(+pgvector) · Valkey(Redis) · NATS · SeaweedFS(S3) · Logto · OpenTelemetry · Grafana，一条命令 docker 起全套
+> 私有项目。仅用于读取**自有机器、自有账号**的企微数据。
+
+---
+
+## 核心能力
+
+| 能力 | 说明 |
+|---|---|
+| **读全量(解密)** | 本地解密企微 SQLite 库(wxSQLite3 AES-128-CBC + WAL 合并),**群里所有消息都读得到**,不依赖 @、不依赖官方会话存档 |
+| **被动响应** | ① @机器人　② 叫名字("小助手 …")　③ 追问接话(回复后窗口内、同一人继续问也接) |
+| **语音提问** | 群里发**语音**也能听懂:定位本机 SILK 缓存 → silk-wasm 解码 → 火山引擎 ASR 转文字 → 当普通消息处理(@/名字/追问全适用) |
+| **按本人权限查 ERP** | 谁问就以谁的身份查 ERP(OBO 身份透传),**回复内容受该人真实权限约束,不越权**;认不出身份则不返回敏感数据 |
+| **主动触达** | 主动私信某人(经 ERP 代发,无 24h 会话窗限制)/ 群播报(智能机器人定向推送,物理上不串群) |
+| **Web 控制台** | 群、智能机器人、MCP、定时任务、全局设置、报表 —— 全部网页配置 |
+
+---
+
+## 架构
+
+```mermaid
+flowchart LR
+  WX[企业微信客户端<br/>本地加密 DB] -->|① 解密轮询·读全量| READ[解密读取层<br/>wxSQLite3 codec + WAL 合并]
+  WX -->|② 被 @ 消息| WS[智能机器人长连接<br/>openws]
+  VOICE[语音消息] -->|本机 SILK 缓存| SILK[silk-wasm 解码] --> ASR[火山引擎 ASR]
+  READ --> CORE
+  WS --> CORE
+  ASR --> CORE
+  CORE[机器人核心<br/>门控 / 名字唤醒 / 追问] --> AGENT[LLM Agent<br/>工具循环 + MCP]
+  AGENT -->|按发起人身份 OBO| ERP[(ERP 平台<br/>platform.tegene.com)]
+  AGENT --> OUT{回复}
+  OUT -->|群内·定向| WS
+  OUT -->|群内·兜底| HOOK[群机器人 webhook]
+  OUT -->|私信本人·代发| ERP
+```
+
+**三条消息通道,互补:**
+
+| 通道 | 用途 | 机制 |
+|---|---|---|
+| 读 | 读群里**全量**消息(含非@) | 本地解密轮询 message.db |
+| 收 @ | 收"被@机器人"的消息 | 官方智能机器人长连接 |
+| 发 | 回复 / 主动推 | 智能机器人定向推 · 群机器人 webhook · ERP 代发私信 |
+
+> 企微的"可信 IP"限制:写消息/拉媒体需企业白名单 IP。本机 bot 不在白名单,故**私信/解析 userid 等写操作经 ERP 服务器代发**(ERP 在白名单内)。
+
+---
+
+## 技术栈
+- **后端**:NestJS BFF · `node:sqlite` · 自研 wxSQLite3 AES-128-CBC codec(+WAL 合并)· silk-wasm(语音解码)· 火山引擎大模型录音文件极速版 ASR
+- **前端**:Vue 3 + Vben Admin 5 + Ant Design Vue(按权限动态生成菜单/路由)
+- **平台**:pnpm + Turbo monorepo;模块化(`module.manifest.ts` 声明即接入,平台自动挂载 API/事件/迁移/MCP/CLI)
+- **存储/鉴权**:PostgreSQL · Logto(OIDC + M2M)· Casbin RBAC
 
 ---
 
 ## 目录结构
-
 ```
-erp-platform-starter/
-├─ platform/
-│  ├─ shell/         前端门户（Vben 独立 monorepo，真正用的 app 是 apps/web-antd）
-│  ├─ bff/           后端 BFF（NestJS）：鉴权 + 系统管理 + 模块宿主 + 平台能力
-│  ├─ authz/         Casbin 权限引擎（RBAC + 数据范围）
-│  └─ identity/      Logto 应用/资源 seed 脚本 + 企业微信连接器
-├─ packages/
-│  ├─ contracts/     模块契约（ModuleManifest 类型 + zod 校验）
-│  ├─ sdk/           模块端口层（AuthContext / sql / 事件 / 文件，模块只依赖它）
-│  └─ module-kit/    gen:module 生成器
-├─ modules/
-│  └─ demo/          示例模块模板（一核三面：core / api / mcp / cli / events，照此新增）
-├─ infra/            docker-compose（全套基础设施）+ 初始化脚本
-└─ docs/             架构 / 模块模型 / manifest 规范 / 开发说明
+wecom-bot/
+├─ modules/wecom-bot/         机器人模块(本仓库的业务核心)
+│  └─ src/
+│     ├─ decrypt/             wxsqlite(codec) · reader(读全量) · voice(SILK 定位+解码)
+│     ├─ channels/            aibot(智能机器人长连接) · webhook · poller(轮询)
+│     ├─ agent/               loop(Agent) · mcp · service-token(M2M) · notify(私信) · volc-asr(语音)
+│     └─ core/                settings(配置) · registry(群/机器人/MCP/任务)
+├─ platform/bff/              NestJS BFF(统一鉴权 + 模块宿主)
+├─ platform/shell/            Vben 前端门户(实际 app 在 apps/web-antd)
+├─ scripts/wecom-key/         解密 key 提取工具(Python)+ 说明
+└─ docs/                      架构 / 模块模型 / 契约规范
 ```
-
-> **系统管理**在 `platform/bff/src/admin/`（后端）+ `platform/shell/apps/web-antd/src/views/{system,platform,monitor}/`（前端）。
-
----
-
-## 前置
-
-- **Node ≥ 22**（建议 nvm/fnm）
-- **pnpm**：`corepack enable`（按 `package.json` 的 `packageManager` 自动激活）
-- **Docker + Docker Compose**
 
 ---
 
 ## 快速启动
-
 ```bash
-cd erp-platform-starter
-
-# 1) 基础设施（PG/Valkey/NATS/SeaweedFS/Logto/OTel/Grafana）
-cp .env.example .env                       # docker-compose 用的端口/密码
+# 1) 基础设施(PostgreSQL 等)
+cp .env.example .env
 pnpm infra:up
 
-# 2) 后端 BFF（NestJS，:8787）
-cp platform/bff/.env.example platform/bff/.env   # 开发态默认免登录(AUTH_DEV_FALLBACK=1)
-pnpm install                               # 安装根 workspace（bff/packages/modules）依赖
-pnpm --filter @platform/bff dev            # 首次启动会自动建 platform_core 表结构
+# 2) 后端 BFF(:8789)
+cp platform/bff/.env.example platform/bff/.env
+pnpm install
+BFF_PORT=8789 pnpm --filter @platform/bff dev
 
-# 3) 前端门户（Vben，:5666）
-#    注意：shell 是独立 monorepo，依赖要单独装一次
+# 3) 前端控制台(:7500)—— shell 是独立 monorepo,依赖单独装
 pnpm -C platform/shell install
-pnpm -C platform/shell dev                 # = pnpm -C platform/shell dev:antd
-
-# 打开 http://localhost:5666 —— 开发态免登录，直接以 admin 进入
+BFF_TARGET=http://localhost:8789 pnpm -C platform/shell/apps/web-antd vite --mode development --port 7500
 ```
-
-前端 `/api` 默认代理到 `http://localhost:8787`（可用 `BFF_TARGET` 覆盖）。所以 **BFF 必须在 8787**（`platform/bff/.env` 的 `BFF_PORT`）。
-
-### 开发态免登录怎么生效的
-
-- 前端：未配 `VITE_LOGTO_*`（即没有 `.env.local`）→ `devNoAuth=true`，发 `dev-no-auth` 令牌。
-- 后端：`AUTH_DEV_FALLBACK=1` → 无有效 token 的请求兜底为 **admin**（全权限）。
-- 这样不依赖 Logto 也能跑通"进门户 → 看系统管理 → 增删改查"。**生产务必关掉**（见下）。
+打开 http://localhost:7500(开发态免登录,直接进控制台)。`.env` 怎么填见每个目录下的 `.env.example`。
 
 ---
 
-## 包含的系统管理功能
+## 全部配置都在 Web 控制台
+> **改机器人行为不用动代码、不用碰 `.env`,网页点一点即可。**
 
-| 分区 | 页面 |
+| 页面 | 配什么 |
 |---|---|
-| 组织与权限 | 用户管理 · 角色管理 · 部门管理 · 岗位管理 · 菜单管理 · 客户端管理 |
-| 基础配置 | 字典管理 · 参数设置 · 通知公告 |
-| 平台服务 | 审批中心 · 文件管理 · 通知中心 |
-| 日志与监控 | 登录日志 · 审计日志 · 在线用户 · 缓存监控 · 事件总线 |
+| **设置** | 见下方分区表 |
+| **群管理** | 每群:人设 / 知识库 / webhook / 回复模式 / chatid / 名字唤醒 / 追问开关 |
+| **智能机器人** | 官方智能机器人 BotID + Secret(被@回复 + 主动推) |
+| **MCP** | 接 MCP server(如 ERP 工具),可开"身份透传(OBO)" |
+| **定时任务** | 日报 / MCP 查询 / 群播报(cron) |
+| **报表** | 群日报 |
 
-后端对应能力：`admin`(用户/角色/部门/权限/菜单/字典) · `authz`(Casbin) · `files` · `approval`(XState 审批流) · `notify` · `audit` · `events`(NATS outbox) · `config`(feature flag) · `copilot`(AI 助手)。
+**「设置」页分区:**
 
----
+| 分区 | 关键项 |
+|---|---|
+| LLM | Base URL · API Key · 模型 |
+| 企微解密 | **数据目录** · **解密 Key(hex)** |
+| 全局 | 兜底人设 · 触发前缀 · **机器人名字** · 忽略发送者(防环) |
+| 限流与长消息 | 每分钟上限(webhook 限 20/分)· 长消息处理 |
+| 内容安全与联网 | 关键词打码 · 联网搜索 |
+| Agent | 最大工具轮次 · 工具超时 |
+| 进阶 | 上下文长度 · HTTP 代理 · 日志级别 · **语音识别开关 + 火山引擎密钥** |
+| ERP 服务账号 | M2M(Logto client_credentials)· **ERP API 基址** |
 
-## 新增一个业务模块
-
-两种方式，任选其一：
-
-```bash
-# 方式 A：生成器（推荐）
-pnpm gen:module sales --name "销售" --domain crm-pms
-pnpm contracts:check        # 校验 manifest 合规
-
-# 方式 B：照抄 demo
-cp -r modules/demo modules/sales   # 改 module.manifest.ts 的 id/name/dbSchema，及 src/* 路由前缀
-```
-
-模块只依赖 `@platform/contracts`（类型）和 `@platform/sdk`（运行时），**不碰 BFF 内部代码**。建表 SQL 放 `modules/<id>/db/migrations/*.sql`，BFF 启动时按文件名顺序幂等执行。要让菜单出现，在 manifest 的 `frontend.menu` 声明并放对应页面（见 `modules/demo` 与 `docs/module-manifest-spec.md`）。
+> 机密字段(API Key / Secret / 解密 Key / 火山 Token)在页面上**掩码显示**,留空即不改。
 
 ---
 
-## 切到真实 Logto 登录（上生产前）
+## 解密 Key 怎么获取
+企微本地库是加密的,需要一把 **16 字节** key 才能解。这把 key **藏在企微客户端进程内存里,每次企微重启会变**。
 
-1. 起 Logto 后到管理台(`:3002`)建 SPA 应用 + API 资源，或用 `pnpm --filter @platform/identity seed`。
-2. 后端 `platform/bff/.env`：`AUTH_DEV_FALLBACK=0`，填 `LOGTO_M2M_APP_ID/SECRET`、`LOGTO_ENDPOINT`、`API_RESOURCE_INDICATOR`。
-3. 前端：`cp platform/shell/apps/web-antd/.env.local.example platform/shell/apps/web-antd/.env.local`，填 `VITE_LOGTO_ENDPOINT/APP_ID`、`VITE_API_RESOURCE`。
+**提取(二选一,详细步骤见 [`scripts/wecom-key/`](scripts/wecom-key/README.md)):**
+
+- **Windows(推荐,稳定,无需关 SIP)**:管理员 cmd 跑 `python wecom_extract_key_windows.py`,扫描 `WXWork.exe` 内存,输出 `KEY=<32位hex>`。
+- **macOS 本机(较折腾)**:`sudo python3 wecom_extract_key.py`;但加固运行时需 **关 SIP 或重签企微.app**,所以多在 Windows(可用 Parallels)侧提取。
+
+**填到哪**:Web 控制台 → 设置 → 企微解密 → "解密 Key";同页配"数据目录"。也可用 `WECOM_KEY_FILE` 文件方式(bot 每轮重读,便于定时轮换)。
+
+> ⚠️ key 必须对应"数据目录"所指的那个企微安装;企微重启后旧 key 失效,需重新提取。
 
 ---
 
-## 基础设施端口（默认，见 .env.example）
+## 语音识别配置(火山引擎)
+1. 火山引擎控制台 → 语音技术 / 豆包语音 → 开通「**大模型录音文件识别(极速版)**」。
+2. 拿密钥:新版控制台一个 **API Key**,或旧版 **AppID + Access Token**(别用"火山方舟 Ark"的 key)。
+3. Web 控制台 → 设置 → 进阶 → 填密钥 + 打开"语音识别"开关。
 
+> 链路全程在本机:本机 SILK 缓存 → silk-wasm 解码 16k → 火山 ASR(公网 HTTP,不受企微可信 IP 限制)。
+
+---
+
+## 端口
 | 服务 | 端口 |
 |---|---|
-| PostgreSQL(+pgvector) | 5432 |
-| Valkey (Redis) | 6379 |
-| NATS / 监控 | 4222 / 8222 |
-| SeaweedFS S3 | 8333 |
-| Logto / 管理台 | 3001 / 3002 |
-| OTel Collector | 4317 / 4318 |
-| Grafana | 3000 |
-| BFF | 8787 |
-| 前端门户 | 5666 |
+| BFF | 8789 |
+| 前端控制台 | 7500 |
+| PostgreSQL | 5432 |
 
 ---
 
-## 常用命令
-
-| 命令 | 作用 |
-|---|---|
-| `pnpm infra:up` / `infra:down` / `infra:logs` | 基础设施起停与日志 |
-| `pnpm --filter @platform/bff dev` | 起后端 BFF |
-| `pnpm -C platform/shell dev` | 起前端门户 |
-| `pnpm gen:module <id> --name "名称" --domain <domain>` | 生成一个新模块（三面齐全） |
-| `pnpm contracts:check` | 校验所有模块 manifest |
-| `pnpm typecheck` | 根 workspace 类型检查 |
-
----
-
-## 说明
-
-- **`platform/shell` 是独立的 pnpm monorepo**（Vben 自带），不在根 workspace 内，依赖须 `pnpm -C platform/shell install` 单独安装、单独构建。
-- 仓库里**不含任何真实密钥**：`.env` / `.env.local` 未打包，只提供 `*.env.example`。首次按上面 `cp` 一下即可。
-- 更多设计见 `docs/`：`platform-architecture.md`(架构) · `module-model.md`(模块模型) · `module-manifest-spec.md`(契约规范) · `dev-setup.md`(开发环境)。
+## 安全与合规
+- **密钥不入库**:`.env`(DB 密码 / 企微 Secret / M2M Secret / S3 / 火山 key)被 `.gitignore` 排除;clone 后照 `.env.example` 自行填。解密 key 也不进库。
+- **解密仅限自有数据**:仅读取自有机器、自有账号的企微消息,不抓取他人、不外传第三方。
+- **越权防护(fail-closed)**:ERP 查询走 OBO 身份透传,按发起人真实权限返回;认不出身份则不返回敏感数据。
