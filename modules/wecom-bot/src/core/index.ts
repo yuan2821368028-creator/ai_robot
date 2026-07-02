@@ -48,6 +48,7 @@ export const core = {
   // --- 群内反馈 ---
   submitFeedback: registry.submitFeedback,
   listFeedback: registry.listFeedback,
+  getFeedbackImage: registry.getFeedbackImage,
 
   // --- 模块运行设置(GET 掩码 / PUT 掩码占位不覆盖) ---
   getSettings: settings.getSettingsForDisplay,

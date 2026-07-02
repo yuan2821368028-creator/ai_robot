@@ -7,6 +7,12 @@ export type McpTransport = 'http' | 'sse' | 'stdio';
 export type TaskType = 'broadcast' | 'daily_summary' | 'mcp_query';
 export type FeedbackType = 'bug' | 'suggestion';
 
+export interface FeedbackImageItem {
+  previewDataUrl?: null | string;
+  summary?: null | string;
+  url?: null | string;
+}
+
 export interface BotGroup {
   id: string;
   name?: null | string;
@@ -61,7 +67,9 @@ export interface Feedback {
   rawContent: string;
   summary?: null | string;
   hasImage: boolean;
+  imageUrl?: null | string;
   imageSummary?: null | string;
+  images?: FeedbackImageItem[];
   createdAt: string;
 }
 
@@ -138,6 +146,14 @@ export const listFeedback = (params?: {
   const qs = search.toString();
   return bffGet<Feedback[]>(`/wb/feedback${qs ? `?${qs}` : ''}`);
 };
+
+export const getFeedbackImage = (id: string) =>
+  bffGet<{
+    id: string;
+    imagePreviewDataUrl?: null | string;
+    imageUrl?: null | string;
+    images?: FeedbackImageItem[];
+  }>(`/wb/feedback/${id}/image`);
 
 /* ---- settings ---- */
 export interface BotSettings {

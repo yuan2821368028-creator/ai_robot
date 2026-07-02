@@ -7,7 +7,7 @@
  *     防御性:无 WECOM_DATA_DIR/key 时入站轮询空转,bff 仍正常(API/定时面不依赖它)。
  */
 import type { AuthContext } from "@platform/sdk";
-import type { FeedbackType, Group, UnifiedMessage } from "./types.js";
+import type { FeedbackImageItem, FeedbackType, Group, UnifiedMessage } from "./types.js";
 import { config } from "./config.js";
 import * as registry from "./core/registry.js";
 import { McpManager } from "./agent/mcp.js";
@@ -56,16 +56,30 @@ function replyGate(group: Group, text: string, wakePrefix = "/"): string | null 
 }
 
 const FEEDBACK_RECORDED_REPLY = "已记录你的反馈，我们会尽快处理。感谢！";
+const RECENT_IMAGE_CONTEXT_MS = 10 * 60 * 1000;
+const MAX_RECENT_IMAGE_CONTEXT = 3;
+
+type ImageFeedbackContext = {
+  text: string;
+  imageUrl?: string | null;
+  imageSummary?: string | null;
+  imagePreviewDataUrl?: string | null;
+  images?: FeedbackImageItem[];
+  ts: number;
+};
 
 function detectFeedback(text: string, hasImage = false): { type: FeedbackType; summary: string } | null {
   const t = text.trim();
   const lower = t.toLowerCase();
-  const isSuggestion = /建议|优化|希望|可以加|能不能加|改进/.test(t);
-  const isBug = /bug|报错|错误|异常|问题|有问题|不能|不动|失败|失效|打不开|点不动|提交不了|搜索不出/.test(lower);
-  const asksRecord = /记录|记一下|反馈|帮我记|提个|提一个/.test(t);
-  if (!isSuggestion && !isBug && !(hasImage && asksRecord)) return null;
+  const isSuggestion = /建议|优化|改进|希望(?:能|可以)?|可以加|能不能加|加一个|新增/.test(t);
+  const isBug = /\bbug\b|报错|错误|异常|闪退|崩溃|有问题|功能异常|点不动|没反应|卡住|卡死|无法提交|提交不了|打不开|打开失败|搜索不出|显示异常|加载失败|白屏|失效/.test(lower);
+  const asksRecord = /记录|记一下|反馈|帮我记|提个|提一个|我提|提交/.test(t);
+  const recordBug = asksRecord && /bug|问题|故障|报错|错误|异常/.test(lower);
+  const screenshotRecord = hasImage && asksRecord;
+  if (t.length < 4 && !screenshotRecord) return null;
+  if (!isSuggestion && !isBug && !recordBug && !screenshotRecord) return null;
   return {
-    type: isSuggestion && !isBug ? "suggestion" : "bug",
+    type: isSuggestion && !isBug && !recordBug ? "suggestion" : "bug",
     summary: t ? t.slice(0, 160) : hasImage ? "用户提交了带截图的反馈" : "",
   };
 }
@@ -75,19 +89,54 @@ async function captureFeedback(input: {
   senderId: string;
   text: string;
   hasImage?: boolean;
+  imageUrl?: string | null;
   imageSummary?: string | null;
+  imagePreviewDataUrl?: string | null;
+  images?: FeedbackImageItem[];
+  imageContext?: ImageFeedbackContext[] | null;
 }): Promise<boolean> {
-  const detected = detectFeedback(input.text, !!input.hasImage);
+  const imageContext = input.hasImage ? [] : (input.imageContext ?? []);
+  const effectiveHasImage = !!input.hasImage || imageContext.length > 0;
+  const detected = detectFeedback(input.text, effectiveHasImage);
   if (!detected) return false;
+
+  const currentText = input.text.trim();
+  const rawContent = imageContext.length
+    ? [
+        ...imageContext.map((ctx, idx) => {
+          const contextText = ctx.text.trim();
+          return contextText
+            ? `关联图片消息 ${idx + 1}：${contextText}`
+            : `关联图片消息 ${idx + 1}：[图片]`;
+        }),
+        currentText ? `当前反馈：${currentText}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : currentText || detected.summary;
+
+  const contextImages = imageContext.flatMap((ctx) => ctx.images?.length
+    ? ctx.images
+    : [{ url: ctx.imageUrl ?? null, summary: ctx.imageSummary ?? null, previewDataUrl: ctx.imagePreviewDataUrl ?? null }]);
+  const effectiveImages = input.images?.length ? input.images : contextImages;
+  const contextImageSummary = imageContext
+    .map((ctx, idx) => (ctx.imageSummary?.trim() ? `图片消息 ${idx + 1}：${ctx.imageSummary.trim()}` : ""))
+    .filter(Boolean)
+    .join("\n\n");
+  const firstContextImage = effectiveImages.find((ctx) => ctx.url || ctx.previewDataUrl || ctx.summary);
+
   await registry.submitFeedback(SERVICE_CTX, {
     groupId: input.group.id,
     groupName: input.group.name,
     reporterId: input.senderId || "unknown",
     type: detected.type,
-    rawContent: input.text || detected.summary,
+    rawContent,
     summary: detected.summary,
-    hasImage: !!input.hasImage,
-    imageSummary: input.imageSummary ?? null,
+    hasImage: effectiveHasImage,
+    imageUrl: input.imageUrl ?? firstContextImage?.url ?? null,
+    imageSummary: input.imageSummary ?? (contextImageSummary || null),
+    imagePreviewDataUrl: input.imagePreviewDataUrl ?? firstContextImage?.previewDataUrl ?? null,
+    images: effectiveImages,
   });
   return true;
 }
@@ -133,6 +182,30 @@ export async function startRuntime(): Promise<void> {
   type AtRec = { openId: string; norm: string; ts: number };
   const followup = new Map<string, { ats: AtRec[]; lastReplyTs: number; aterNumeric: string }>();
   const numericToOpen = new Map<string, string>(); // 解密数字id → open_userid(从@关联学到)
+  const recentImageContext = new Map<string, ImageFeedbackContext[]>();
+  const imageContextKey = (groupId: string, senderId: string) => `${groupId}:${senderId || "unknown"}`;
+  const getRecentImageContext = (groupId: string, senderId: string): ImageFeedbackContext[] => {
+    const key = imageContextKey(groupId, senderId);
+    const list = recentImageContext.get(key) ?? [];
+    const fresh = list.filter((rec) => Date.now() - rec.ts <= RECENT_IMAGE_CONTEXT_MS);
+    if (fresh.length !== list.length) {
+      if (fresh.length) recentImageContext.set(key, fresh);
+      else recentImageContext.delete(key);
+    }
+    return fresh;
+  };
+  const noteImageContext = (
+    groupId: string,
+    senderId: string,
+    input: Pick<ImageFeedbackContext, "text" | "imageUrl" | "imageSummary" | "imagePreviewDataUrl" | "images">,
+  ) => {
+    const key = imageContextKey(groupId, senderId);
+    const list = [...getRecentImageContext(groupId, senderId), { ...input, ts: Date.now() }];
+    recentImageContext.set(key, list.slice(-MAX_RECENT_IMAGE_CONTEXT));
+  };
+  const clearImageContext = (groupId: string, senderId: string) => {
+    recentImageContext.delete(imageContextKey(groupId, senderId));
+  };
   const fuState = (id: string) => {
     let s = followup.get(id);
     if (!s) {
@@ -335,7 +408,7 @@ export async function startRuntime(): Promise<void> {
         botId: b.botId!,
         secret: b.secret!,
         wsUrl: b.wsUrl || undefined,
-        onMessage: async ({ groupId, senderId, text, hasImage, imageSummary }) => {
+        onMessage: async ({ groupId, senderId, text, hasImage, imageUrl, imageSummary, imagePreviewDataUrl, images }) => {
           console.log(`[wecom-bot] aibot 收到@ chatid=${groupId} senderId=${senderId} text="${text.slice(0, 40)}"`);
           // 智能机器人的 chatid 与解密 conversation_id 不是同一标识,按 chatid 匹配不到群时:
           // 全局只有一个启用群 → 用它(单群部署便捷,人设/MCP 授权照常生效);否则兜底默认人设。
@@ -363,11 +436,16 @@ export async function startRuntime(): Promise<void> {
           if (group.replyMode === "silent") return null;
           noteAt(group.id, senderId, text); // 记 @ 者身份(供解密侧追问关联)
           try {
-            if (await captureFeedback({ group, senderId, text, hasImage, imageSummary })) {
-              await registry.logRun(SERVICE_CTX, { groupId: group.id, kind: "aibot_feedback", detail: { hasImage: !!hasImage } });
+            const imageContext = hasImage ? [] : getRecentImageContext(group.id, senderId);
+            if (await captureFeedback({ group, senderId, text, hasImage, imageUrl, imageSummary, imagePreviewDataUrl, images, imageContext })) {
+              clearImageContext(group.id, senderId);
+              await registry.logRun(SERVICE_CTX, { groupId: group.id, kind: "aibot_feedback", detail: { hasImage: !!hasImage || imageContext.length > 0 } });
               return FEEDBACK_RECORDED_REPLY;
             }
-            if (hasImage && imageSummary?.trim()) return imageSummary.trim();
+            if (hasImage) {
+              noteImageContext(group.id, senderId, { text, imageUrl, imageSummary, imagePreviewDataUrl, images });
+              if (imageSummary?.trim()) return imageSummary.trim();
+            }
             const reply = await runAgent(group, text, mcp!, groupMcp.get(group.id) ?? [], senderId);
             console.log(`[wecom-bot] aibot 回复 群=${group.id} ${(reply || "").trim().length}字`);
             noteReply(group.id); // 开追问窗口

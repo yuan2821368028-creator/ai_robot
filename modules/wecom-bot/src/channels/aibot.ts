@@ -23,6 +23,7 @@ const MODEL_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const MODEL_IMAGE_MAX_EDGE = 2048;
 const MODEL_IMAGE_MAX_PIXELS = 6_000_000;
 const MIN_VISION_TIMEOUT_MS = 90_000;
+const MAX_MIXED_IMAGES = 3;
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 function isHttpUrl(value: unknown): value is string {
@@ -105,6 +106,34 @@ function extractImageSource(body: Record<string, any>): ImageCandidate {
     if (candidate.raw) return candidate;
   }
   return { url: "", aesKey: "", raw: "" };
+}
+
+function extractImageSources(body: Record<string, any>, limit = MAX_MIXED_IMAGES): ImageCandidate[] {
+  const topUrl = trimText(body.image?.url) || trimText(body.image?.image_url);
+  const topMediaId = trimText(body.image?.media_id) || trimText(body.media_id);
+  const candidates: ImageCandidate[] = [
+    {
+      url: topUrl,
+      aesKey: trimText(body.image?.aeskey),
+      raw: topUrl || topMediaId,
+    },
+    ...collectMixedImageCandidates(body.mixed),
+  ];
+  const seen = new Set<string>();
+  const ordered = [
+    ...candidates.filter((candidate) => isHttpUrl(candidate.url) && candidate.aesKey),
+    ...candidates.filter((candidate) => isHttpUrl(candidate.url) && !candidate.aesKey),
+    ...candidates.filter((candidate) => !isHttpUrl(candidate.url) && candidate.raw),
+  ];
+  const out: ImageCandidate[] = [];
+  for (const candidate of ordered) {
+    const key = candidate.url || candidate.raw;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(candidate);
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 function extractImageCandidate(body: Record<string, any>): string {
@@ -466,6 +495,23 @@ async function visionChat(imageUrl: string, userText: string): Promise<string> {
   }
 }
 
+async function visionChatWithPreview(
+  imageUrl: string,
+  userText: string,
+  aesKey?: string,
+): Promise<{ reply: string; previewDataUrl?: string }> {
+  const settings = await loadSettings();
+  const timeoutMs = resolveVisionTimeoutMs(settings.tool_call_timeout_ms);
+  const dispatcher = settings.http_proxy ? new ProxyAgent(settings.http_proxy) : undefined;
+  try {
+    const previewDataUrl = await fetchImageAsDataUrl(imageUrl, timeoutMs, dispatcher, aesKey);
+    return { reply: await visionChat(previewDataUrl, userText), previewDataUrl };
+  } catch (err) {
+    if (aesKey) throw err;
+    return { reply: await visionChatWithFallback(imageUrl, userText) };
+  }
+}
+
 async function visionChatWithFallback(imageUrl: string, userText: string, aesKey?: string): Promise<string> {
   if (aesKey) {
     const settings = await loadSettings();
@@ -489,6 +535,12 @@ async function visionChatWithFallback(imageUrl: string, userText: string, aesKey
   }
 }
 
+export interface InboundImageItem {
+  url?: string | null;
+  summary?: string | null;
+  previewDataUrl?: string | null;
+}
+
 export interface InboundMsg {
   /** 群聊 chatid(单聊为空) */
   groupId: string;
@@ -498,7 +550,10 @@ export interface InboundMsg {
   text: string;
   msgtype?: "image" | "mixed" | "text";
   hasImage?: boolean;
+  imageUrl?: string;
   imageSummary?: string;
+  imagePreviewDataUrl?: string;
+  images?: InboundImageItem[];
 }
 
 export interface AiBotOptions {
@@ -662,32 +717,58 @@ export class AiBotClient {
     };
 
     if (body.msgtype === "image" || body.msgtype === "mixed") {
-      const imageSource = extractImageSource(body);
-      if (!isHttpUrl(imageSource.url)) {
-        await this.reply(id, msg, IMAGE_NO_URL_REPLY);
+      const imageSources = extractImageSources(body);
+      const msgtype = body.msgtype === "mixed" ? "mixed" : "image";
+
+      if (!imageSources.some((source) => isHttpUrl(source.url))) {
+        const handled = await this.opts.onMessage({
+          ...msg,
+          msgtype,
+          hasImage: true,
+          imageSummary: IMAGE_NO_URL_REPLY,
+        });
+        await this.reply(id, msg, handled?.trim() || IMAGE_NO_URL_REPLY);
         return;
       }
 
-      try {
-        const reply = await (this.opts.visionMessage ?? visionChatWithFallback)(
-          imageSource.url,
-          msg.text,
-          imageSource.aesKey || undefined,
-        );
-        const content = reply.trim() || IMAGE_READ_FAIL_REPLY;
-        const handled = await this.opts.onMessage({
-          ...msg,
-          msgtype: body.msgtype === "mixed" ? "mixed" : "image",
-          hasImage: true,
-          imageSummary: content,
-        });
-        await this.reply(id, msg, handled?.trim() || content);
-        console.log("[aibot] 图片解析完成", `${content.length}字`);
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        console.error("[aibot] 图片解析失败:", message);
-        await this.reply(id, msg, message.includes("图片标准化后仍过大") ? IMAGE_TOO_LARGE_REPLY : IMAGE_READ_FAIL_REPLY);
+      const images: InboundImageItem[] = [];
+      for (const [idx, imageSource] of imageSources.entries()) {
+        const imageUrl = isHttpUrl(imageSource.url) ? imageSource.url : "";
+        if (!imageUrl) continue;
+        let content = IMAGE_READ_FAIL_REPLY;
+        let imagePreviewDataUrl: string | undefined;
+        try {
+          if (this.opts.visionMessage) {
+            const reply = await this.opts.visionMessage(imageUrl, msg.text, imageSource.aesKey || undefined);
+            content = reply.trim() || IMAGE_READ_FAIL_REPLY;
+          } else {
+            const analyzed = await visionChatWithPreview(imageUrl, msg.text, imageSource.aesKey || undefined);
+            content = analyzed.reply.trim() || IMAGE_READ_FAIL_REPLY;
+            imagePreviewDataUrl = analyzed.previewDataUrl;
+          }
+          console.log("[aibot] 图片解析完成", `#${idx + 1} ${content.length}字`);
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          console.error("[aibot] 图片解析失败:", message);
+          content = message.includes("图片标准化后仍过大") ? IMAGE_TOO_LARGE_REPLY : IMAGE_READ_FAIL_REPLY;
+        }
+        images.push({ url: imageUrl, summary: content, previewDataUrl: imagePreviewDataUrl });
       }
+
+      const firstImage = images[0];
+      const content = images.length > 1
+        ? images.map((image, idx) => `图片 ${idx + 1}：${image.summary || IMAGE_READ_FAIL_REPLY}`).join("\\n\\n")
+        : firstImage?.summary || IMAGE_READ_FAIL_REPLY;
+      const handled = await this.opts.onMessage({
+        ...msg,
+        msgtype,
+        hasImage: true,
+        imageUrl: firstImage?.url ?? undefined,
+        imageSummary: content,
+        imagePreviewDataUrl: firstImage?.previewDataUrl ?? undefined,
+        images,
+      });
+      await this.reply(id, msg, handled?.trim() || content);
       return;
     }
 

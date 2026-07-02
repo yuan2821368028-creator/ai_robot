@@ -39,6 +39,7 @@ export const apiRoutes = defineApiRoutes([
 
   // ---- 群内反馈 ----
   { method: "GET", path: "/wb/feedback", capability: "listFeedback", handler: (ctx, q: { groupId?: string; type?: "bug" | "suggestion"; limit?: number }) => core.listFeedback(ctx, q) },
+  { method: "GET", path: "/wb/feedback/:id/image", capability: "listFeedback", handler: (ctx, _q: unknown, params?: Record<string, string>) => core.getFeedbackImage(ctx, { id: params!.id! }) },
   { method: "POST", path: "/wb/feedback", capability: "submitFeedback", aiWrite: true, handler: (ctx, body: Parameters<typeof core.submitFeedback>[1]) => core.submitFeedback(ctx, body) },
 
   // ---- 即时日报 ----

@@ -10,6 +10,8 @@ import { WECOM_KEY_FILE } from "../config.js";
 import type {
   AiBot,
   Feedback,
+  FeedbackImage,
+  FeedbackImageItem,
   FeedbackType,
   Group,
   McpServer,
@@ -82,7 +84,10 @@ interface FeedbackRow {
   raw_content: string;
   summary: string | null;
   has_image: boolean;
+  image_url: string | null;
   image_summary: string | null;
+  image_preview_data_url?: string | null;
+  images?: FeedbackImageItem[];
   created_at: string;
 }
 
@@ -143,7 +148,9 @@ const toFeedback = (r: FeedbackRow): Feedback => ({
   rawContent: r.raw_content,
   summary: r.summary,
   hasImage: r.has_image,
+  imageUrl: r.image_url,
   imageSummary: r.image_summary,
+  images: r.images ?? [],
   createdAt: r.created_at,
 });
 
@@ -386,12 +393,13 @@ export async function submitFeedback(ctx: AuthContext, input: SubmitFeedbackInpu
   const [row] = await sql<FeedbackRow[]>`
     insert into wecom_bot.wb_feedback (
       id, tenant_id, group_id, group_name, reporter_id, reporter_name, type,
-      raw_content, summary, has_image, image_summary
+      raw_content, summary, has_image, image_url, image_summary, image_preview_data_url, images
     )
     values (
       ${randomUUID()}, ${tenant}, ${input.groupId.trim()}, ${cleanNullable(input.groupName)},
       ${input.reporterId.trim()}, ${cleanNullable(input.reporterName)}, ${input.type},
-      ${rawContent}, ${cleanNullable(input.summary)}, ${hasImage}, ${cleanNullable(input.imageSummary)}
+      ${rawContent}, ${cleanNullable(input.summary)}, ${hasImage}, ${cleanNullable(input.imageUrl)},
+      ${cleanNullable(input.imageSummary)}, ${cleanNullable(input.imagePreviewDataUrl)}, ${sql.json((input.images ?? []) as unknown as Parameters<typeof sql.json>[0])}
     )
     returning *
   `;
@@ -409,9 +417,12 @@ export async function listFeedback(
   input: { groupId?: string; type?: FeedbackType; limit?: number } = {},
 ): Promise<Feedback[]> {
   const tenant = tenantOf(ctx);
-  const limit = Math.min(Math.max(Number(input.limit ?? 100), 1), 500);
+  const parsedLimit = Number(input.limit ?? 100);
+  const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(Math.trunc(parsedLimit), 1), 500) : 100;
   const rows = await sql<FeedbackRow[]>`
-    select * from wecom_bot.wb_feedback
+    select id, tenant_id, group_id, group_name, reporter_id, reporter_name, type,
+           raw_content, summary, has_image, image_url, image_summary, images, created_at
+    from wecom_bot.wb_feedback
     where tenant_id = ${tenant}
       ${input.groupId ? sql`and group_id = ${input.groupId}` : sql``}
       ${input.type ? sql`and type = ${input.type}` : sql``}
@@ -419,6 +430,22 @@ export async function listFeedback(
     limit ${limit}
   `;
   return rows.map(toFeedback);
+}
+
+export async function getFeedbackImage(
+  ctx: AuthContext,
+  input: { id: string },
+): Promise<FeedbackImage | null> {
+  const tenant = tenantOf(ctx);
+  const [row] = await sql<{ id: string; image_url: string | null; image_preview_data_url: string | null; images: FeedbackImageItem[] }[]>`
+    select id, image_url, image_preview_data_url, images
+    from wecom_bot.wb_feedback
+    where tenant_id = ${tenant} and id = ${input.id}
+    limit 1
+  `;
+  return row
+    ? { id: row.id, imageUrl: row.image_url, imagePreviewDataUrl: row.image_preview_data_url, images: row.images ?? [] }
+    : null;
 }
 
 // ---------------- 运行审计 ----------------

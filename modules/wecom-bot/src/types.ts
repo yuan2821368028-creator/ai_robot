@@ -9,6 +9,12 @@ export type McpTransport = "sse" | "stdio" | "http";
 export type TaskType = "daily_summary" | "mcp_query" | "broadcast";
 export type FeedbackType = "bug" | "suggestion";
 
+export interface FeedbackImageItem {
+  url?: string | null;
+  summary?: string | null;
+  previewDataUrl?: string | null;
+}
+
 /** 企微群注册项。id = 群会话 conversation_id。对应 wb_group。 */
 export interface Group {
   id: string;
@@ -83,7 +89,9 @@ export interface Feedback {
   rawContent: string;
   summary?: string | null;
   hasImage: boolean;
+  imageUrl?: string | null;
   imageSummary?: string | null;
+  images?: FeedbackImageItem[];
   createdAt: string;
 }
 
@@ -96,7 +104,17 @@ export interface SubmitFeedbackInput {
   rawContent: string;
   summary?: string | null;
   hasImage?: boolean;
+  imageUrl?: string | null;
   imageSummary?: string | null;
+  imagePreviewDataUrl?: string | null;
+  images?: FeedbackImageItem[];
+}
+
+export interface FeedbackImage {
+  id: string;
+  imageUrl?: string | null;
+  imagePreviewDataUrl?: string | null;
+  images?: FeedbackImageItem[];
 }
 
 /**
