@@ -496,6 +496,9 @@ export interface InboundMsg {
   chatType: string;
   senderId: string;
   text: string;
+  msgtype?: "image" | "mixed" | "text";
+  hasImage?: boolean;
+  imageSummary?: string;
 }
 
 export interface AiBotOptions {
@@ -672,8 +675,14 @@ export class AiBotClient {
           imageSource.aesKey || undefined,
         );
         const content = reply.trim() || IMAGE_READ_FAIL_REPLY;
-        await this.reply(id, msg, content);
-        console.log("[aibot] 图片解析回复", `${content.length}字`);
+        const handled = await this.opts.onMessage({
+          ...msg,
+          msgtype: body.msgtype === "mixed" ? "mixed" : "image",
+          hasImage: true,
+          imageSummary: content,
+        });
+        await this.reply(id, msg, handled?.trim() || content);
+        console.log("[aibot] 图片解析完成", `${content.length}字`);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         console.error("[aibot] 图片解析失败:", message);
@@ -685,7 +694,7 @@ export class AiBotClient {
     if (body.msgtype !== "text") return; // 其他非文本消息暂只保留脱敏探针。
 
     try {
-      const reply = await this.opts.onMessage(msg);
+      const reply = await this.opts.onMessage({ ...msg, msgtype: "text" });
       if (reply && reply.trim()) await this.reply(id, msg, reply.trim());
     } catch (e) {
       console.error("[aibot] 处理消息失败:", (e as Error).message);

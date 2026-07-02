@@ -27,6 +27,7 @@ export const manifest: ModuleManifest = {
       { key: "persona", title: "人设", icon: "lucide:bot", path: "/wecom-bot/persona" },
       { key: "tasks", title: "定时任务", icon: "lucide:clock", path: "/wecom-bot/tasks" },
       { key: "reports", title: "日报", icon: "lucide:file-text", path: "/wecom-bot/reports" },
+      { key: "feedback", title: "反馈记录", icon: "lucide:message-square-warning", path: "/wecom-bot/feedback" },
     ],
   },
 
@@ -61,6 +62,12 @@ export const manifest: ModuleManifest = {
       dataScopes: ["tenant"],
       description: "模块运行设置(LLM/解密/全局/限流/长消息/内容安全/联网/Agent/进阶)",
     },
+    {
+      resource: "wecom-bot:feedback",
+      actions: ["read", "create"],
+      dataScopes: ["tenant"],
+      description: "群内 bug / 优化建议反馈记录",
+    },
   ],
 
   roleBindings: [],
@@ -93,6 +100,9 @@ export const manifest: ModuleManifest = {
     { id: "listTasks", description: "查询定时任务", requires: "wecom-bot:task:read", sideEffect: "read" },
     { id: "upsertTask", description: "新增或更新一个定时任务", requires: "wecom-bot:task:update", sideEffect: "write" },
     { id: "deleteTask", description: "删除一个定时任务", requires: "wecom-bot:task:delete", sideEffect: "write" },
+    // --- 群内反馈 ---
+    { id: "submitFeedback", description: "记录群成员提交的 bug / 优化建议反馈", requires: "wecom-bot:feedback:create", sideEffect: "write" },
+    { id: "listFeedback", description: "查询群内 bug / 优化建议反馈", requires: "wecom-bot:feedback:read", sideEffect: "read" },
     // --- 即时日报 ---
     { id: "generateReport", description: "为指定群即时生成某日日报", requires: "wecom-bot:group:read", sideEffect: "write" },
     // --- 定时驱动:被 schedules 以 service 身份调用 ---
@@ -108,6 +118,7 @@ export const manifest: ModuleManifest = {
     { name: "wecom-bot.listMcp", capability: "listMcp", inputSchemaRef: "ListMcpInput", outputSchemaRef: "McpServerList", description: "查询已注册的 MCP server 列表;只读" },
     { name: "wecom-bot.setGroupMcp", capability: "setGroupMcp", inputSchemaRef: "SetGroupMcpInput", outputSchemaRef: "GroupMcpList", description: "设置某群的 MCP 授权白名单(写操作,控制 Agent 在该群可用哪些工具)" },
     { name: "wecom-bot.generateReport", capability: "generateReport", inputSchemaRef: "GenerateReportInput", outputSchemaRef: "ReportResult", description: "为指定企微群即时生成某日日报(写操作,会解密读取当日消息并调用 LLM)" },
+    { name: "wecom-bot.listFeedback", capability: "listFeedback", inputSchemaRef: "ListFeedbackInput", outputSchemaRef: "FeedbackList", description: "查询群内 bug / 优化建议反馈;只读" },
   ],
 
   cliCommands: [

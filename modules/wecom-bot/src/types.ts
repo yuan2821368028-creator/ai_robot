@@ -7,6 +7,7 @@
 export type ReplyMode = "command_only" | "mention_only" | "silent";
 export type McpTransport = "sse" | "stdio" | "http";
 export type TaskType = "daily_summary" | "mcp_query" | "broadcast";
+export type FeedbackType = "bug" | "suggestion";
 
 /** 企微群注册项。id = 群会话 conversation_id。对应 wb_group。 */
 export interface Group {
@@ -68,6 +69,34 @@ export interface Task {
   cron?: string | null;
   payload: Record<string, unknown>;
   enabled: boolean;
+}
+
+/** 群内反馈记录。对应 wb_feedback。 */
+export interface Feedback {
+  id: string;
+  tenantId: string;
+  groupId: string;
+  groupName?: string | null;
+  reporterId: string;
+  reporterName?: string | null;
+  type: FeedbackType;
+  rawContent: string;
+  summary?: string | null;
+  hasImage: boolean;
+  imageSummary?: string | null;
+  createdAt: string;
+}
+
+export interface SubmitFeedbackInput {
+  groupId: string;
+  groupName?: string | null;
+  reporterId: string;
+  reporterName?: string | null;
+  type: FeedbackType;
+  rawContent: string;
+  summary?: string | null;
+  hasImage?: boolean;
+  imageSummary?: string | null;
 }
 
 /**

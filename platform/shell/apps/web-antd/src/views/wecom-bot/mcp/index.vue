@@ -10,6 +10,12 @@ import { deleteMcpServer, listMcpServers } from '#/api/wecom-bot';
 
 import McpDrawer from './mcp-drawer.vue';
 
+const TRANSPORT_LABEL: Record<string, string> = {
+  http: 'HTTP',
+  sse: 'SSE',
+  stdio: 'stdio',
+};
+
 const gridOptions: VxeGridProps = {
   columns: [
     { type: 'seq', width: 50, title: '#' },
@@ -20,7 +26,7 @@ const gridOptions: VxeGridProps = {
       title: '传输',
       width: 140,
       formatter: ({ cellValue }) =>
-        ({ sse: 'SSE', http: 'HTTP', stdio: 'stdio' })[cellValue] ?? cellValue,
+        TRANSPORT_LABEL[String(cellValue)] ?? cellValue,
     },
     { field: 'enabled', title: '启用', width: 90, slots: { default: 'enabled' } },
     { title: '操作', width: 150, fixed: 'right', slots: { default: 'action' } },

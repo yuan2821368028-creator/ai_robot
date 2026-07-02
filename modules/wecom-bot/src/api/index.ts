@@ -37,6 +37,10 @@ export const apiRoutes = defineApiRoutes([
   { method: "PUT", path: "/wb/tasks/:id", capability: "upsertTask", handler: (ctx, body: Record<string, unknown>, params?: Record<string, string>) => core.upsertTask(ctx, { ...body, id: params!.id! }) },
   { method: "DELETE", path: "/wb/tasks/:id", capability: "deleteTask", handler: (ctx, _body: unknown, params?: Record<string, string>) => core.deleteTask(ctx, { id: params!.id! }) },
 
+  // ---- 群内反馈 ----
+  { method: "GET", path: "/wb/feedback", capability: "listFeedback", handler: (ctx, q: { groupId?: string; type?: "bug" | "suggestion"; limit?: number }) => core.listFeedback(ctx, q) },
+  { method: "POST", path: "/wb/feedback", capability: "submitFeedback", aiWrite: true, handler: (ctx, body: Parameters<typeof core.submitFeedback>[1]) => core.submitFeedback(ctx, body) },
+
   // ---- 即时日报 ----
   { method: "GET", path: "/wb/reports/:groupId", capability: "generateReport", handler: (ctx, q: { day?: string }, params?: Record<string, string>) => core.generateReport(ctx, { groupId: params!.groupId!, day: q.day }) },
 

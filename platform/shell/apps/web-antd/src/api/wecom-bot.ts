@@ -5,6 +5,7 @@ import { bffDelete, bffGet, bffPost, bffPut } from '#/api/bff';
 export type ReplyMode = 'command_only' | 'mention_only' | 'silent';
 export type McpTransport = 'http' | 'sse' | 'stdio';
 export type TaskType = 'broadcast' | 'daily_summary' | 'mcp_query';
+export type FeedbackType = 'bug' | 'suggestion';
 
 export interface BotGroup {
   id: string;
@@ -47,6 +48,21 @@ export interface DailyReport {
   groupId: string;
   day: string;
   report: null | string;
+}
+
+export interface Feedback {
+  id: string;
+  tenantId: string;
+  groupId: string;
+  groupName?: null | string;
+  reporterId: string;
+  reporterName?: null | string;
+  type: FeedbackType;
+  rawContent: string;
+  summary?: null | string;
+  hasImage: boolean;
+  imageSummary?: null | string;
+  createdAt: string;
 }
 
 /* ---- groups ---- */
@@ -108,6 +124,20 @@ export const getReport = (groupId: string, day?: string) =>
   bffGet<DailyReport>(
     `/wb/reports/${groupId}${day ? `?day=${encodeURIComponent(day)}` : ''}`,
   );
+
+/* ---- feedback ---- */
+export const listFeedback = (params?: {
+  groupId?: string;
+  limit?: number;
+  type?: FeedbackType;
+}) => {
+  const search = new URLSearchParams();
+  if (params?.groupId) search.set('groupId', params.groupId);
+  if (params?.type) search.set('type', params.type);
+  if (params?.limit) search.set('limit', String(params.limit));
+  const qs = search.toString();
+  return bffGet<Feedback[]>(`/wb/feedback${qs ? `?${qs}` : ''}`);
+};
 
 /* ---- settings ---- */
 export interface BotSettings {

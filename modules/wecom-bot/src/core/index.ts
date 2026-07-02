@@ -45,6 +45,10 @@ export const core = {
   upsertTask: registry.upsertTask,
   deleteTask: registry.deleteTask,
 
+  // --- 群内反馈 ---
+  submitFeedback: registry.submitFeedback,
+  listFeedback: registry.listFeedback,
+
   // --- 模块运行设置(GET 掩码 / PUT 掩码占位不覆盖) ---
   getSettings: settings.getSettingsForDisplay,
   updateSettings: settings.updateSettings,

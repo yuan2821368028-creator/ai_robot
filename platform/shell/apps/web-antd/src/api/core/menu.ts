@@ -329,6 +329,12 @@ export async function getAllMenusApi(): Promise<RouteRecordStringComponent[]> {
         component: '/wecom-bot/reports/index',
         meta: { title: '日报查看', icon: 'lucide:file-text' },
       },
+      {
+        name: 'WecomBotFeedback',
+        path: '/wecom-bot/feedback',
+        component: '/wecom-bot/feedback/index',
+        meta: { title: '反馈记录', icon: 'lucide:message-square-warning' },
+      },
       { name: 'WbSetLlm', path: '/wecom-bot/settings/llm', component: '/wecom-bot/settings/index', meta: { title: 'LLM', icon: 'lucide:sparkles' } },
       { name: 'WbSetDecrypt', path: '/wecom-bot/settings/decrypt', component: '/wecom-bot/settings/index', meta: { title: '企微解密', icon: 'lucide:key-round' } },
       { name: 'WbSetGlobal', path: '/wecom-bot/settings/global', component: '/wecom-bot/settings/index', meta: { title: '全局', icon: 'lucide:globe' } },

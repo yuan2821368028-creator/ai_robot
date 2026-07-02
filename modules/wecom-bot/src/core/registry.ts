@@ -3,10 +3,22 @@
  * 用 @platform/sdk 的 sql(模块只依赖 SDK,不直连 bff 内部——隔离铁律),行级隔离统一用 tenantOf(ctx)。
  * 把 wb_* 行(snake_case)映射成 types.ts 的 Group/McpServer/Task,JSONB 用 sql.json,写操作 run_log 留痕。
  */
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { sql, tenantOf, type AuthContext } from "@platform/sdk";
 import { WECOM_KEY_FILE } from "../config.js";
-import type { AiBot, Group, McpServer, ReplyMode, McpTransport, Task, TaskType } from "../types.js";
+import type {
+  AiBot,
+  Feedback,
+  FeedbackType,
+  Group,
+  McpServer,
+  ReplyMode,
+  McpTransport,
+  SubmitFeedbackInput,
+  Task,
+  TaskType,
+} from "../types.js";
 
 /** 机密字段 GET 掩码占位;upsert 收到此占位视为"未改"不覆盖。 */
 const SECRET_MASK = "********";
@@ -59,6 +71,21 @@ interface TaskRow {
   enabled: boolean;
 }
 
+interface FeedbackRow {
+  id: string;
+  tenant_id: string;
+  group_id: string;
+  group_name: string | null;
+  reporter_id: string;
+  reporter_name: string | null;
+  type: FeedbackType;
+  raw_content: string;
+  summary: string | null;
+  has_image: boolean;
+  image_summary: string | null;
+  created_at: string;
+}
+
 const toGroup = (r: GroupRow): Group => ({
   id: r.id,
   tenantId: r.tenant_id,
@@ -104,6 +131,26 @@ const toTask = (r: TaskRow): Task => ({
   payload: r.payload ?? {},
   enabled: r.enabled,
 });
+
+const toFeedback = (r: FeedbackRow): Feedback => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  groupId: r.group_id,
+  groupName: r.group_name,
+  reporterId: r.reporter_id,
+  reporterName: r.reporter_name,
+  type: r.type,
+  rawContent: r.raw_content,
+  summary: r.summary,
+  hasImage: r.has_image,
+  imageSummary: r.image_summary,
+  createdAt: r.created_at,
+});
+
+function cleanNullable(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  return text ? text : null;
+}
 
 // ---------------- 群注册表 ----------------
 
@@ -324,6 +371,54 @@ export async function deleteTask(ctx: AuthContext, input: { id: string }): Promi
   await sql`delete from wecom_bot.wb_task where tenant_id = ${tenant} and id = ${input.id}`;
   await logRun(ctx, { kind: "task_delete", detail: { id: input.id } });
   return { id: input.id };
+}
+
+// ---------------- 群内反馈 ----------------
+
+export async function submitFeedback(ctx: AuthContext, input: SubmitFeedbackInput): Promise<Feedback> {
+  const tenant = tenantOf(ctx);
+  const rawContent = input.rawContent.trim();
+  if (!input.groupId.trim()) throw new Error("反馈缺少 groupId");
+  if (!input.reporterId.trim()) throw new Error("反馈缺少 reporterId");
+  if (!rawContent) throw new Error("反馈原始内容不能为空");
+
+  const hasImage = input.hasImage ?? !!cleanNullable(input.imageSummary);
+  const [row] = await sql<FeedbackRow[]>`
+    insert into wecom_bot.wb_feedback (
+      id, tenant_id, group_id, group_name, reporter_id, reporter_name, type,
+      raw_content, summary, has_image, image_summary
+    )
+    values (
+      ${randomUUID()}, ${tenant}, ${input.groupId.trim()}, ${cleanNullable(input.groupName)},
+      ${input.reporterId.trim()}, ${cleanNullable(input.reporterName)}, ${input.type},
+      ${rawContent}, ${cleanNullable(input.summary)}, ${hasImage}, ${cleanNullable(input.imageSummary)}
+    )
+    returning *
+  `;
+  const feedback = toFeedback(row!);
+  await logRun(ctx, {
+    groupId: feedback.groupId,
+    kind: "feedback_submit",
+    detail: { id: feedback.id, type: feedback.type, hasImage: feedback.hasImage },
+  });
+  return feedback;
+}
+
+export async function listFeedback(
+  ctx: AuthContext,
+  input: { groupId?: string; type?: FeedbackType; limit?: number } = {},
+): Promise<Feedback[]> {
+  const tenant = tenantOf(ctx);
+  const limit = Math.min(Math.max(Number(input.limit ?? 100), 1), 500);
+  const rows = await sql<FeedbackRow[]>`
+    select * from wecom_bot.wb_feedback
+    where tenant_id = ${tenant}
+      ${input.groupId ? sql`and group_id = ${input.groupId}` : sql``}
+      ${input.type ? sql`and type = ${input.type}` : sql``}
+    order by created_at desc
+    limit ${limit}
+  `;
+  return rows.map(toFeedback);
 }
 
 // ---------------- 运行审计 ----------------

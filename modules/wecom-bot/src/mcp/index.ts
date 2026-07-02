@@ -30,4 +30,10 @@ export const mcpTools = [
     capability: "generateReport",
     run: (ctx: AuthContext, input: { groupId: string; day?: string }) => core.generateReport(ctx, input),
   },
+  {
+    name: "wecom-bot.listFeedback",
+    capability: "listFeedback",
+    run: (ctx: AuthContext, input: { groupId?: string; type?: "bug" | "suggestion"; limit?: number }) =>
+      core.listFeedback(ctx, input),
+  },
 ];

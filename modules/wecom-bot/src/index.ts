@@ -7,7 +7,7 @@
  *     防御性:无 WECOM_DATA_DIR/key 时入站轮询空转,bff 仍正常(API/定时面不依赖它)。
  */
 import type { AuthContext } from "@platform/sdk";
-import type { Group, UnifiedMessage } from "./types.js";
+import type { FeedbackType, Group, UnifiedMessage } from "./types.js";
 import { config } from "./config.js";
 import * as registry from "./core/registry.js";
 import { McpManager } from "./agent/mcp.js";
@@ -53,6 +53,43 @@ function replyGate(group: Group, text: string, wakePrefix = "/"): string | null 
   const t = text.trim();
   if (t.startsWith(wakePrefix)) return t.slice(wakePrefix.length).trim() || null;
   return null;
+}
+
+const FEEDBACK_RECORDED_REPLY = "已记录你的反馈，我们会尽快处理。感谢！";
+
+function detectFeedback(text: string, hasImage = false): { type: FeedbackType; summary: string } | null {
+  const t = text.trim();
+  const lower = t.toLowerCase();
+  const isSuggestion = /建议|优化|希望|可以加|能不能加|改进/.test(t);
+  const isBug = /bug|报错|错误|异常|问题|有问题|不能|不动|失败|失效|打不开|点不动|提交不了|搜索不出/.test(lower);
+  const asksRecord = /记录|记一下|反馈|帮我记|提个|提一个/.test(t);
+  if (!isSuggestion && !isBug && !(hasImage && asksRecord)) return null;
+  return {
+    type: isSuggestion && !isBug ? "suggestion" : "bug",
+    summary: t ? t.slice(0, 160) : hasImage ? "用户提交了带截图的反馈" : "",
+  };
+}
+
+async function captureFeedback(input: {
+  group: Group;
+  senderId: string;
+  text: string;
+  hasImage?: boolean;
+  imageSummary?: string | null;
+}): Promise<boolean> {
+  const detected = detectFeedback(input.text, !!input.hasImage);
+  if (!detected) return false;
+  await registry.submitFeedback(SERVICE_CTX, {
+    groupId: input.group.id,
+    groupName: input.group.name,
+    reporterId: input.senderId || "unknown",
+    type: detected.type,
+    rawContent: input.text || detected.summary,
+    summary: detected.summary,
+    hasImage: !!input.hasImage,
+    imageSummary: input.imageSummary ?? null,
+  });
+  return true;
 }
 
 /** 启动模块常驻运行时(由平台 module-runtime 宿主在 bff 启动后调用一次)。 */
@@ -298,7 +335,7 @@ export async function startRuntime(): Promise<void> {
         botId: b.botId!,
         secret: b.secret!,
         wsUrl: b.wsUrl || undefined,
-        onMessage: async ({ groupId, senderId, text }) => {
+        onMessage: async ({ groupId, senderId, text, hasImage, imageSummary }) => {
           console.log(`[wecom-bot] aibot 收到@ chatid=${groupId} senderId=${senderId} text="${text.slice(0, 40)}"`);
           // 智能机器人的 chatid 与解密 conversation_id 不是同一标识,按 chatid 匹配不到群时:
           // 全局只有一个启用群 → 用它(单群部署便捷,人设/MCP 授权照常生效);否则兜底默认人设。
@@ -326,6 +363,11 @@ export async function startRuntime(): Promise<void> {
           if (group.replyMode === "silent") return null;
           noteAt(group.id, senderId, text); // 记 @ 者身份(供解密侧追问关联)
           try {
+            if (await captureFeedback({ group, senderId, text, hasImage, imageSummary })) {
+              await registry.logRun(SERVICE_CTX, { groupId: group.id, kind: "aibot_feedback", detail: { hasImage: !!hasImage } });
+              return FEEDBACK_RECORDED_REPLY;
+            }
+            if (hasImage && imageSummary?.trim()) return imageSummary.trim();
             const reply = await runAgent(group, text, mcp!, groupMcp.get(group.id) ?? [], senderId);
             console.log(`[wecom-bot] aibot 回复 群=${group.id} ${(reply || "").trim().length}字`);
             noteReply(group.id); // 开追问窗口
